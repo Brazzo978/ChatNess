@@ -537,6 +537,21 @@ function clearSent(submission){
  prompt.value=before?.value??(edit?session(key()+'.before'):null)??'';
  files=before?.files||[];edit=false;cache.delete(key()+'.before');session(key()+'.before',null);draft();updateFiles();
 }
+function sameInteractiveReply(local,saved){
+ // A terminal stream record can already have painted a working control. The
+ // history response adds routing metadata and removes the event envelope.
+ // Preserve the actual DOM node (focus, selection and pointer capture) only
+ // for the same completed request with identical visible content.
+ const a=local.messages.at(-1),b=saved.messages.at(-1);
+ if(local.messages.length!==saved.messages.length||!a?.request_id||a.request_id!==b?.request_id||
+    a.status!=='done'||b.status!=='done'||!a.events?.some(e=>e.kind==='rich')||
+    a.clarification||b.clarification||a.error||b.error)return false;
+ const u=local.messages.at(-2),v=saved.messages.at(-2);
+ if(!u||!v||u.content!==v.content||JSON.stringify(u.files||[])!==JSON.stringify(v.files||[]))return false;
+ const visible=({web,auto_web,presentation_hint,presentation_action,...m})=>
+  JSON.stringify(Object.keys(m).sort().map(k=>[k,k==='events'?m.events.map(({type,...event})=>event):m[k]]));
+ return visible(a)===visible(b);
+}
 async function syncChat(){
  if(syncRead||ended||document.hidden||!chat||starting||stream?.chat===chat)return;
  const c=chat,controller=syncRead=new AbortController(),submission=uncertain.get(c.id);
@@ -568,7 +583,10 @@ async function syncChat(){
   const changed=JSON.stringify(old)!==JSON.stringify(last)||saved.messages.length!==c.messages.length||submission;
   if(c.title!==saved.title){c.title=saved.title;document.title=c.title+' · ChatNess'}
   if(changed){
-   if(sameTurn){
+   if(!submission&&sameInteractiveReply(c,saved)){
+    Object.assign(old,last);
+    c.updated_at=saved.updated_at;
+   }else if(sameTurn){
     c.messages[c.messages.length-1]=last;paint($('thread').lastChild,last);scroll();
    }else{
     chat=saved;render(old?.status==='streaming'&&saved.messages.length===c.messages.length);

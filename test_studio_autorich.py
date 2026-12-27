@@ -60,6 +60,21 @@ class AutomaticUI(unittest.IsolatedAsyncioTestCase):
                          ["Prendi la chiave","Prepara le scatole","Fotografa i contatori"])
         self.assertEqual([x["checked"] for x in block["items"]],[False]*3)
 
+    async def test_checklist_keeps_an_entire_long_instruction(self):
+        item = ("Metti un'etichetta con **destinazione e contenuto** sul lato lungo della scatola. "
+                "Scegli una posizione visibile anche con più scatole impilate e fotografa il contrassegno "
+                "per ritrovare rapidamente quello che ti serve.")
+        answer = "- [ ] Chiudi le scatole\n- [ ] " + item + "\n- [ ] Prendi le chiavi"
+        job = Job("Devo organizzarmi per domani.", answer, presentation_hint="checklist")
+        with patch.object(api,"collect",new_callable=AsyncMock) as model:
+            self.assertTrue(await auto.maybe_run(job))
+            model.assert_not_awaited()
+        items = job.reply["events"][0]["ui"]["blocks"][0]["items"]
+        self.assertEqual(items[1]["label"], item.replace("**",""))
+        self.assertEqual(len(items),3)
+        self.assertEqual(list(auto._lists(answer.replace(item,"a"*513))), [])
+        self.assertEqual(list(auto._lists(answer.replace(item,item+" [1]"))), [])
+
     async def test_checkboxes_and_basic_formatting(self):
         block = await self.assert_selection("Ho già comprato il pane, mi organizzi il resto?",
                                            "- [x] **Pane**\n- [ ] Latte", "checklist","list")

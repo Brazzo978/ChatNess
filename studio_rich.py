@@ -113,7 +113,9 @@ _BLOCKS = {
                             "data": _array(_POINT, 120)},
                     {"xAxisLabel": _LABEL, "yAxisLabel": _LABEL, **_CAPTIONED}),
     "widget": _block("widget", {"component": _enum("download_calculator"), "props": _DOWNLOAD}),
-    "checklist": _block("checklist", {"items": _array(_object({"id": _ID, "label": _LABEL},
+    # An actionable sentence can be longer than a title. Keep this allowance
+    # specific to checklist items, with the global byte and item limits intact.
+    "checklist": _block("checklist", {"items": _array(_object({"id": _ID, "label": _string(512)},
                                                              {"checked": _BOOL}), 24)}, _TITLED),
     "diagram": _block("diagram", {"nodes": _array(_object({"id": _ID, "label": _LABEL}), 24),
                                 "edges": _array(_object({"from": _ID, "to": _ID}, {"label": _LABEL}),

@@ -158,7 +158,7 @@ VIEW_HINT = {
     "diagram": ("Isola il percorso in un paragrafo autonomo con frecce → fra nomi brevi, senza grassetti "
                 "o prefissi. Non dedurre relazioni mancanti. Spiega solo i passaggi utili."),
     "checklist": ("Dai un solo elenco di azioni concrete, una per riga con il marcatore - [ ] "
-                  "senza sottoelenchi. Rispetta le dipendenze nell'ordine. Poche parole di contesto fuori dall'elenco."),
+                  "senza sottoelenchi. Una frase breve per voce. Rispetta le dipendenze. Evita consigli ripetuti."),
     "form": ("L'utente vuole esplorare possibilità che ha già delimitato. Fornisci in poche frasi un criterio "
              "per decidere, mantenendo le opzioni e gli intervalli indicati. Senza dati, i nomi delle opzioni "
              "non implicano differenze di prezzo, funzionalità o vantaggi. Non dedurli. "

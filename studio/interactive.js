@@ -646,7 +646,7 @@ window.StrataInteractive = (() => {
       case 'workspace':return valid({});
       case 'preview':return valid({content:string(6000)},{title:label,language:s=>string(30)(s)&&/^[A-Za-z0-9+.#_-]+$/.test(s),sourceRefs});
       case 'form':return valid({fields:listed(field,12)},{title:label,description:desc,submitLabel:label});
-      case 'checklist':return valid({items:listed(i=>shape(i,{id,label},{checked:bool}),24)},{title:label});
+      case 'checklist':return valid({items:listed(i=>shape(i,{id,label:string(512)},{checked:bool}),24)},{title:label});
       case 'widget':{
         const between=(low,high)=>v=>num(v)&&v>=low&&v<=high;
         return valid({component:v=>v==='download_calculator',

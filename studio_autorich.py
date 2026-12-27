@@ -43,10 +43,10 @@ def _short(text):
     return " ".join(text.split())[:320]
 
 
-def _clean_label(text):
+def _clean_label(text, *, limit=160):
     # The browser independently compares the result with the rendered Markdown.
     text = re.sub(r"\*\*([^*\n]+)\*\*|__([^_\n]+)__", lambda m: m[1] or m[2], text.strip())
-    if not text or len(text) > 160 or _BAD.search(text) or re.search(r"\*|~~|\\", text):
+    if not text or studio_dataview._length(text) > limit or _BAD.search(text) or re.search(r"\*|~~|\\", text):
         return ""
     return text
 
@@ -62,7 +62,7 @@ def _lists(answer):
             continue
         if group:
             boxed = all(r["box"] is not None for r in group)
-            labels = [_clean_label(r["item"]) for r in group]
+            labels = [_clean_label(r["item"], limit=512) for r in group]
             markers = {r["marker"][-1] for r in group}
             if ((2 if boxed else 3) <= len(group) <= 24 and len(markers) == 1
                     and all(labels) and len({label.casefold() for label in labels}) == len(group)

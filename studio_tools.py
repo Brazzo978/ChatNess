@@ -96,11 +96,13 @@ def _snippet(value, length):
     return " ".join(_UNSAFE.sub("", html.unescape(clean)).split())[:length]
 
 
-async def _search(query, limit=MAX_RESULTS, *, engine=None):
+async def _search(query, limit=MAX_RESULTS, *, engine=None, language="it-IT"):
     url = _search_url()
     if not url:
         raise ValueError("La ricerca web non è configurata su questo server.")
-    data = {"q": query, "format": "json", "language": "it-IT", "safesearch": "1"}
+    if language not in ("it-IT", "en-US"):
+        raise ValueError("Lingua di ricerca non supportata.")
+    data = {"q": query, "format": "json", "language": language, "safesearch": "1"}
     if engine is not None:
         from studio_collections import ENGINES
         if engine not in ("nasa science", "esa kids") and engine not in ENGINES:

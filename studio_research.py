@@ -957,11 +957,14 @@ async def _batch(query, **options):
 
 async def _lookup(query):
     topic, marker, site = query.rpartition(" site:")
+    # Product discovery already included local-language queries. Consult the
+    # international index for the cross-border energy registry on the next pass.
+    locale = {"language": "en-US"} if re.search(r'(?i)^"[^"]{2,65}" eprel(?: site:\S+)?$', query) else {}
     if not marker:
-        return await _batch(query, limit=16)
+        return await _batch(query, limit=16, **locale)
     # Some web engines ignore site:. Keep their off-site results out of
     # publisher-specific batches. General searches still cover the wider web.
-    requests = [_batch(query, limit=32)]
+    requests = [_batch(query, limit=32, **locale)]
     if site in _INDEXES and topic.strip():
         requests.append(_batch(topic, limit=12, engine=_INDEXES[site]))
     batches = await asyncio.gather(*requests)
@@ -1924,7 +1927,12 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
     # Cover all requested models before investing in second sources.
     probe_cap = min(16, budget.limits.searches if budget else max(6, len(codes) * 2)) if multi else 6
     if multi:
-        targeted_queries = [_identifier(text, code) + " specifiche tecniche" for code in codes]
+        import studio_catalog
+        import studio_registry
+        registry_turn = (not allowed and studio_catalog._ENERGY.search(text)
+                         and studio_registry.scope(text) != "manufacturer")
+        targeted_queries = ([] if registry_turn else
+                            [_identifier(text, code) + " specifiche tecniche" for code in codes])
     queries = _constrain_many(list(dict.fromkeys(queries + targeted_queries)), allowed, probe_cap if codes else 3)
     collection = None if codes or allowed or has_files else studio_collections.choose(text, data)
     batches = await _search_many(queries, emit, collection=collection)
@@ -1935,11 +1943,24 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
     if codes:
         # Host comparison is exact. A similarly named item, a mention in
         # boilerplate and an unrelated company's matching SKU are insufficient.
+        import studio_catalog
+        import studio_registry
+        policy = studio_registry.scope(text) if any(owners.values()) else ""
+
+        def eligible(row):
+            if allowed and not any(_on_site(row, host) for host in allowed):
+                return False
+            if not policy:
+                return True
+            if policy != "manufacturer" and studio_catalog._registry(row):
+                return bool(row.get("passaggi") and row.get("verifica_documento"))
+            return policy != "registry" and any(_is_brand(row, brand) for brand in owners.values() if brand)
+
         def matches(row, c):
-            return _matching(row, c, owners)
-        if multi:
-            import studio_catalog
+            return eligible(row) and _matching(row, c, owners)
+        if multi or policy in ("registry", "combined") or studio_catalog._ENERGY.search(text):
             await studio_catalog.documents(rows, batches, text, codes, owners, allowed, queries, emit)
+        rows = [r for r in rows if eligible(r)]
         missing = [c for c in codes if not _corroborated(rows, c, owners)]
         if missing:
             brand = owners[missing[0]]
@@ -1954,7 +1975,8 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
                 recovered = await _search_many(more, emit)
                 queries.extend(more[:len(recovered)])
                 batches.extend(recovered)
-                rows = [r for r in rows if r.get("verifica_documento")] + _sources(batches, limit=60, per_site=8)
+                rows = [r for r in rows if r.get("verifica_documento")] + [
+                    r for r in _sources(batches, limit=60, per_site=8) if eligible(r)]
                 missing = [c for c in codes if not _corroborated(rows, c, owners)]
             if missing:
                 brand = owners[missing[0]]
@@ -1965,7 +1987,7 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
                     if q.casefold() not in {v.casefold() for v in queries}:
                         recovered = await _search_many([q], emit)
                         queries.extend([q] if recovered else [])
-                        rows += _sources(recovered, limit=12, per_site=12)
+                        rows += [r for r in _sources(recovered, limit=12, per_site=12) if eligible(r)]
                 return await _model_question(rows, missing, owners[missing[0]], text, emit)
         first = []
         for c in codes:
@@ -2036,6 +2058,8 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
         accepted = await agent.run(text, rows, queries, alternate=alternate, extras=extras, reads=len(selected),
                                    products=codes, owners=owners, sites={s:s for s in allowed})
         if codes:
+            # A planner follow-up must satisfy the same source scope as initial discovery.
+            accepted = [r for r in accepted if eligible(r)]
             # Preserve identity checks even if the agent selects only one of several products.
             for c in codes:
                 if not _corroborated(accepted,c,owners):

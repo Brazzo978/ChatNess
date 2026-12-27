@@ -3,6 +3,7 @@ import re
 from urllib.parse import urlsplit
 
 import studio_budget
+import studio_registry as registry
 import studio_research as web
 
 _ENERGY = re.compile(r"(?i)\b(?:eprel|kwh|efficienza energetica|classe energetica|etichett[ae] energetic\w*|"
@@ -37,51 +38,58 @@ def _regional(row, code, owners, others):
 
 def _registry(row):
     parts = urlsplit(row["url"])
-    return (parts.scheme == "https" and parts.hostname == _AGENCY and not parts.query
-            and bool(_FICHE.fullmatch(parts.path)))
+    return bool(registry.reference(row["url"]) and _FICHE.fullmatch(parts.path))
 
 
 def _verified(text, code, brand):
-    if not text or not web._exact_identifier(text, code):
+    if not text or not re.search(web._code_pattern(code) + r"(?![/_‐‑–-][a-z0-9]{1,12}\b)", text, re.I | re.ASCII):
         return False
     return (not brand or bool(re.search(r"\b" + re.escape(brand) + r"\b", text, re.I)))
 
 
 async def documents(rows, batches, text, codes, owners, allowed, queries, emit):
-    """Charge all lookups to this turn. No names or paths are derived from retrieved text."""
+    """Charge discovery and every opened page to this turn. Cite verified documents only."""
     budget = studio_budget.current()
     room = max(0, budget.remaining("reads") - len(codes)) if budget else len(codes) + 2
     if not room:
         return
-    energy = _ENERGY.search(text) and (not allowed or any(
-        _AGENCY == host or _AGENCY.endswith("." + host) for host in allowed))
+    policy = registry.scope(text)
+    energy = (policy != "manufacturer" and (_ENERGY.search(text) or policy in ("combined", "registry"))
+              and (not allowed or any(_AGENCY == host or _AGENCY.endswith("." + host) for host in allowed)))
     extra = []
     if energy and (not budget or budget.remaining("searches")):
         attempts = [web._constrain('"' + web._identifier(text, code) + '" eprel', allowed)
                     for code in codes]
         extra = await web._search_many(attempts, emit)
         queries.extend(attempts[:len(extra)])
-    found = web._sources([*extra, *batches], limit=110, per_site=max(8, len(codes) * 2))
+    leads = []
+    if energy and not allowed and budget and budget.remaining("searches"):
+        # Cover gaps in the international results with an energy-label index.
+        # Only the public EPREL PDF can establish or describe the model.
+        missing = [c for c, batch in zip(codes, extra)
+                   if not any(registry.reference(r["url"]) for r in batch)]
+        if missing:
+            lookups = [web._site_query(web._identifier(text, c), registry.DIRECTORY) for c in missing]
+            leads = await web._search_many(lookups, emit)
+            queries.extend(lookups[:len(leads)])
+    found = web._sources([*extra, *leads, *batches], limit=130, per_site=max(10, len(codes) * 3))
     if allowed:
         found = [r for r in found if any(web._on_site(r, host) for host in allowed)]
     candidates = []
     visited = set()
-    for c in codes:
+    if energy:
+        candidates, room = await registry.discover(found, extra, text, codes, owners, allowed, emit, room)
+    # Discovery leads from other publishers do not qualify as primary evidence.
+    for c in (codes if not policy else []):
         regional = next((r for r in found if _regional(r, c, owners, found)), None)
         if regional and regional["url"] not in visited:
             candidates.append(regional)
             visited.add(regional["url"])
-    if energy:
-        for r in sorted(filter(_registry, found), key=lambda x: not x["url"].upper().endswith("_IT.PDF")):
-            ident = r["url"].rsplit("/", 1)[-1].rsplit("_", 1)[0].lower()
-            if ident not in visited:
-                candidates.append(r)
-                visited.add(ident)
     # A primary page can be unavailable (for instance HTTP 403). In a comparison,
     # an explicitly identified secondary PDF can support an already verified model.
     # Never use a distributor document alone to establish that the model exists.
     secondary = {}
-    for c in codes:
+    for c in (codes if not policy else []):
         if not owners[c] or not any(web._is_brand(r, owners[c]) and web._exact_identifier(r["titolo"], c)
                                      for r in rows):
             continue

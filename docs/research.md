@@ -40,4 +40,10 @@ For European energy labels, ChatNess tries an international SearXNG query and, w
 
 The verifier checks citation identifiers, evidence at cell level and documented arithmetic conversions. It may omit unsupported claims. Review important conclusions against the linked passages. Search and verification cannot guarantee that every source is accurate or that every provider was reachable.
 
+### Comparisons from measured fields
+
+For a narrow comparison, the reader can offer a table of measurements taken from multiple primary documents. Each requested model must match its own opened document. The reader keeps the original value, unit, source number and a short verbatim span. It handles common dimensions and per-cycle water or energy consumption in English and Italian. A repeated page heading can separate fragments of one row. Missing passages and page breaks prevent the reader from joining unrelated fragments.
+
+The model receives the question and column labels. It can select rows by product, rows by measurement or a full written answer. The server builds each cell from the corresponding source and checks the citations before display. Conflicting figures, missing columns, incompatible units and requests for calculations retain the usual research and review path. The reader does not attempt to reconstruct arbitrary PDF layouts or infer missing values.
+
 [Valkey setup](../search/cache/README.md) documents the optional, short-lived shared cache for eligible public pages. The optional local relevance service in `search/rank.py` expects a separately verified multilingual E5 model, its manifest, PyTorch, Transformers and the configured Unix peer names. Set `CHAT_RANK_MODEL` and `CHAT_RANK_ALLOWED_USERS`. Review its hard-coded manifest check before changing the model. The lexical path remains usable without the service.

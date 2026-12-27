@@ -461,6 +461,7 @@ def _pdf_passages(text, question, needle=""):
     """Sample local text extraction while keeping original page numbers."""
     terms = _terms(question) - _COMMON
     samples = []
+    clipped = set()
     page = ""
     for line in text.splitlines():
         if re.fullmatch(r"Pagina \d+", line.strip()):
@@ -471,6 +472,8 @@ def _pdf_passages(text, question, needle=""):
         if samples and samples[-1][0] == page and len(samples[-1][1]) + len(line) < 510:
             samples[-1][1] += " " + line.strip()
         else:
+            if len(line.strip()) > 750:
+                clipped.add(len(samples))
             samples.append([page, line.strip()[:750]])
     if needle:
         passages = [(len(terms & _terms(body)), i, "PDF · " + page + " — " + body)
@@ -485,10 +488,22 @@ def _pdf_passages(text, question, needle=""):
         if len(block) > remaining:
             continue
         chosen.append((n, block))
-        remaining -= len(block) + 1
+        remaining -= len(block) + 2
         if remaining < 120:
             break
-    return "\n".join(part for _,part in sorted(chosen)) if sum(len(s) for _,s in samples) >= 60 else ""
+    if sum(len(s) for _, s in samples) < 60:
+        return ""
+    # Separate discontinuous samples so downstream readers cannot join a
+    # label to a value across a skipped region of the same page.
+    result = []
+    previous = None
+    for n, part in sorted(chosen):
+        if previous is not None:
+            contiguous = n == previous + 1 and previous not in clipped
+            result.append("\n" if contiguous else "\f\n")
+        result.append(part)
+        previous = n
+    return "".join(result)
 
 
 class _Anchors(HTMLParser):

@@ -697,7 +697,36 @@ class Job:
             elif event.get("type") != "reasoning" or self.effort != "none":
                 await self.emit(event)
 
+        # A selector can project verified document fields directly. It never writes
+        # any table cells, so no resynthesis may accidentally swap two models.
         limit = studio_review.word_limit(self.text) if self.reply["research"] else None
+        if not limit and self.reply["style"] == "auto" and not self.reply.get("plain") and not self.files:
+            import studio_evidence_table
+            projection = await asyncio.to_thread(studio_evidence_table.prepare, self.text, sources, self.reply["events"])
+            if projection:
+                await stage("Confronto delle misure nelle schede originali")
+                raw = ""
+                try:
+                    async with asyncio.timeout(12):
+                        raw = await collect(self.g, self.actor, self.profile, self.model, projection.choice(),
+                                            64, planning=True, verification=True)
+                except (TimeoutError, httpx.TransportError, Failure) as exc:
+                    if isinstance(exc, Failure) and getattr(exc, "upstream_status", exc.status) not in (
+                            409, 429, 502, 503, 504):
+                        raise
+                report = studio_evidence_table.selected(raw, projection, sources)
+                if report:
+                    await self.emit({"kind": "selection", "action": "excerpts", "review": True,
+                                     "label": "Verifica delle unità e dei riferimenti per ogni cella",
+                                     "excerpts": projection.excerpts()})
+                    await self.emit({"type": "delta", "text": report})
+                    return
+                # A broader question still benefits from the original field mapping.
+                # Preserve the usual checks on every claim in the final answer.
+                last = messages[-1]
+                if isinstance(last.get("content"), str):
+                    hint = "\n\nMisure lette nei documenti, nella notazione originale. Usa solo quelle pertinenti.\n"
+                    messages = [*messages[:-1], dict(last, content=last["content"] + hint + projection.render("modelli"))]
         if limit:
             # Add only the validated number. Never move a question or a source into the system prompt.
             import studio_research

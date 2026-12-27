@@ -386,14 +386,17 @@ function mount(wrap,data,requested){
  new ResizeObserver(render).observe(plot);
 }
 function enhance(answer,message={}){
- if(message.status==='streaming'||message.role==='user')return;
+ if(message.plain===true||message.status==='streaming'||message.role==='user')return;
+ // A rejected inline table must stay readable, including links, citations
+ // and any extra cells the proposed chart did not represent.
+ if(message.events?.some?.(e=>e?.kind==='rich'&&e.action==='render'&&e.automatic===true&&e.inline==='table'))return;
  for(const wrap of [...answer.querySelectorAll('.tablewrap')].slice(0,8)){
-  if(wrap.closest('.sc-card'))continue;
+  if(wrap.closest('.sc-card,.si-root'))continue;
   const table=wrap.querySelector(':scope > table');
   if(!table)continue;
   const data=extract(table);
   if(data)mount(wrap,data,message.style==='chart');
  }
 }
-window.StrataCharts=Object.freeze({enhance});
+window.StrataCharts=Object.freeze({enhance,extract});
 })();

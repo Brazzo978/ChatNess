@@ -258,7 +258,8 @@ class Store:
                     # Retry only reuses evidence collected with the original consent.
                     for field in ("style", "research", "web", "auto_web"):
                         reply[field] = old.get(field, "auto" if field == "style" else False)
-                    for field in ("clarification", "verified_notice", "topic", "review_requested", "workspace", "input_ids"):
+                    for field in ("clarification", "verified_notice", "topic", "review_requested", "workspace", "input_ids",
+                                  "presentation_hint", "presentation_action"):
                         if old.get(field):
                             reply[field] = old[field]
                     if prev["parts"]:
@@ -614,6 +615,10 @@ class Job:
         if queue is None:
             return
         try:
+            # Flush a real NDJSON record as soon as the database accepts the turn.
+            # Proxies may withhold headers until the first response body bytes.
+            if self.rich:
+                yield (encode({"type":"accepted","request_id":self.reply["request_id"]}) + "\n").encode()
             while (data := await queue.get()) is not None:
                 yield (encode(data) + "\n").encode()
                 if data["type"] == "done":
@@ -860,6 +865,8 @@ class Job:
         import studio_workspace, studio_browser, studio_visual, studio_rich
         await provision(self.g, self.cookie)
         deep = self.reply["research"]
+        if self.rich and studio_rich._PLAIN.search(self.text):
+            self.reply["plain"] = True
         if await studio_rich.direct(self) or await studio_visual.primary(self):
             return
         if await studio_browser.maybe_run(self) or await studio_workspace.maybe_run(self):
@@ -878,11 +885,19 @@ class Job:
                 await self.prepare_sources(deep)
                 if self.reply["web"] or deep:
                     await budget.report(self.emit)
+        if self.reply.get("presentation_action"):
+            import studio_autorich
+            if await studio_autorich.direct_given(self):
+                return
         await self.respond(deep)
         if (self.rich and not getattr(self, "visual_attempted", False)
-                and not self.reply.get("clarification") and not self.reply.get("verified_notice")):
+                and not self.reply.get("plain") and not self.reply.get("clarification")
+                and not self.reply.get("verified_notice")):
             try:
-                await studio_rich.maybe_run(self)
+                import studio_autorich
+                if (not await studio_autorich.maybe_run(self) and not self.reply.get("plain")
+                        and not getattr(self, "presentation_decided", False)):
+                    await studio_rich.maybe_run(self)
             except Exception:
                 # The verified text should remain available if a non-essential visual fails.
                 import logging
@@ -958,6 +973,11 @@ class Job:
                                                       {"calcoli":agent.calculations}))
             if agent and agent.review:
                 self.reply["review_requested"] = True
+            if (not deep and getattr(agent, "presentation", None) and self.rich and not self.reply.get("plain")
+                    and self.reply["style"] == "auto" and not self.reply["web"]):
+                self.reply["presentation_hint"] = agent.presentation
+                if getattr(agent, "presentation_action", None):
+                    self.reply["presentation_action"] = agent.presentation_action
         except studio_agent.Clarify as exc:
             self.reply["web"] = False
             self.reply["clarification"] = exc.form
@@ -975,6 +995,10 @@ class Job:
         messages = await asyncio.to_thread(self.db.context, self.key)
         if self.rich or deep or self.reply["web"] or self.reply["style"] != "auto":
             system = studio_prompts.guidance(self.reply["style"], deep, self.reply["web"])
+            if self.reply.get("plain"):
+                system += "\nRispetta il formato testuale richiesto. Evita viste interattive e caselle da spuntare."
+            elif self.reply.get("presentation_hint") in studio_prompts.VIEW_HINT:
+                system += "\n" + studio_prompts.VIEW_HINT[self.reply["presentation_hint"]]
             messages.insert(0, {"role": "system", "content": system})
         import studio_personal
         preferences = await asyncio.to_thread(studio_personal.personal_instruction, self.db, self.key[0])
@@ -1137,7 +1161,8 @@ class Job:
                     JOBS.pop(self.key)
                 if self.reply.get("error"):
                     self.send({"type": "error", "error": self.reply["error"]})
-                self.send({"type": "done", "status": self.reply["status"]})
+                self.send({"type": "done", "status": self.reply["status"],
+                           **({"plain":True} if self.reply.get("plain") else {})})
 
 
 class JobResponse(StreamingResponse):

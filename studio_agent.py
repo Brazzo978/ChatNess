@@ -5,6 +5,7 @@ A fresh decision sees the observation and the remaining budget. Only the
 user's question and initial plan can supply words for additional searches.
 """
 import asyncio
+from decimal import Decimal
 import json
 import re
 from urllib.parse import urlsplit
@@ -134,6 +135,8 @@ class Agent:
         self.plan, self.emit = plan, emit
         self.calculations = []
         self.review = False
+        self.presentation = None
+        self.presentation_action = None
         self.extra_reads = 0
         self.replanned = False
         self.search_results = []
@@ -149,7 +152,14 @@ class Agent:
             return ""
         values = _public_numbers(expr)
         known = _public_numbers(evidence) | {c["risultato"] for c in self.calculations}
-        if (not values.intersection(known) or not values.issubset(known | {"0","1","2","10","60","100","1000"})):
+        # A supplied rate may occur in the planned expression as a decimal
+        # multiplier. Bind it (and its complement) to an actual percentage.
+        factors = set()
+        for value in re.findall(r"(?<![\w.,])([0-9]{1,6}(?:[.,][0-9]{1,6})?)\s*%", evidence):
+            rate = Decimal(value.replace(",", ".")) / 100
+            for number in (rate, 1-rate, 1+rate):
+                factors.add(format(abs(number).normalize(), "f"))
+        if (not values.intersection(known) or not values.issubset(known | factors | {"0","1","2","10","60","100","1000"})):
             return ""
         try:
             result = calculate(expr)

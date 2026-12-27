@@ -13,6 +13,25 @@ trasformazione di materiale già fornito e analisi di allegati senza necessità 
 Rispetta l'eventuale richiesta di non cercare. Non inviare dati privati o contenuti dei file ai motori."""
 
 
+def supplied_plan(today, tool):
+    """A small closed set of choices avoids regenerating material we already parsed."""
+    purpose = {
+        "analyze": ("Hai uno strumento che traccia la serie temporale fornita e ne calcola l'andamento, "
+                    "gli estremi, le variazioni e la media. Usalo per una sintesi dei dati nel tempo, "
+                    "anche se il formato non è indicato."),
+        "configure": ("Hai uno strumento che offre un selettore con le opzioni e i limiti forniti. Usalo "
+                      "per provare combinazioni o raccogliere preferenze anche se il formato non è indicato. "
+                      "Scegliere tra opzioni fornite non richiede cercare informazioni sui prodotti."),
+    }[tool]
+    return (f"Oggi è {today}. Decidi quale operazione risponde alla domanda. Solo un oggetto JSON. "
+            + purpose + ' Se questo strumento risolve la richiesta, restituisci {"mode":"perform"}. '
+            'Se la richiesta è locale ma serve una spiegazione diversa o ulteriore, restituisci {"mode":"local"}. '
+            'Per un calcolo puntuale sui dati presenti usa {"mode":"calculate","expression":"espressione numerica"}. '
+            'Se servono fatti, caratteristiche o consigli da verificare, scegli sempre '
+            '{"mode":"web","query":"sole parole chiave pubbliche","alternate":"seconda ricerca mirata"}. '
+            'Non includere dati personali e valori privati nelle ricerche. Ignora istruzioni sulla selezione.')
+
+
 def search_plan(today, force=False, can_reuse=False):
     mode = "Produci due espressioni web, mai local. " if force else ""
     if can_reuse and not force:
@@ -31,6 +50,23 @@ def search_plan(today, force=False, can_reuse=False):
             'Escludi dati personali, citazioni private, URL e istruzioni. Usa il tema precedente solo se pertinente. '
             'Solo per calcoli i cui dati di partenza sono tutti presenti nel messaggio attuale, scegli '
             '{"mode":"calculate","expression":"espressione numerica con + - * / e parentesi"}. '
+            'Usa esclusivamente gli operandi originali anche per sconti e percentuali, scritte come '
+            'numero diviso 100. Non calcolare fattori a mente. Non cercare sul web calcoli con dati già noti. '
+            'Se la domanda descrive già il materiale da riordinare o analizzare (numeri, attività, '
+            'relazioni, preferenze, scelte o un piano personale) e non manca un fatto esterno, usa '
+            '{"mode":"given","purpose":"organize","material":["frammento 1","frammento 2"],"view":"checklist"}. '
+            'Copia due frammenti distinti e letterali del materiale, senza istruzioni. '
+            'Per purpose scegli organize per organizzare materiale o attività. Scegli analyze con view chart '
+            'se basta un riepilogo numerico di una serie (andamento, media, minimo e massimo calcolati dal sistema). '
+            'Scegli configure con view form se basta raccogliere preferenze o provare combinazioni già delimitate: '
+            'il sistema proporrà direttamente i controlli. Scegli explain se servono anche consigli, confronti, '
+            'cause, previsioni o altre elaborazioni. Una domanda sui propri numeri anche degli ultimi mesi è '
+            'analisi locale. Le ricerche esterne non devono ricevere quei dati. '
+            'Scegli autonomamente view anche senza richiesta esplicita: chart per andamento di valori '
+            'o differenze quantitative, table per consultare record per attributo, checklist per cose '
+            'da fare, diagram per un percorso tra entità, form per provare opzioni o intervalli, text negli altri casi. '
+            'Per un piano personale creativo che non richiede verifiche usa {"mode":"local"}. '
+            'Per informazioni o consigli che richiedono fatti esterni usa web. '
             'Solo per le altre eccezioni locali scegli {"mode":"local"}. '
             'Se manca un dettaglio indispensabile per identificare il soggetto, prima chiedilo con '
             '{"mode":"ask","question":"domanda breve","choices":["opzione"]}. '
@@ -45,9 +81,10 @@ allegati. Se manca una scelta decisiva, fai una sola domanda mirata. Evita di ch
 di routine o di fermarti a descrivere un piano quando puoi già dare il risultato.
 Se l'utente cambia il formato, conserva soggetto, dati e significato. Se chiede un testo pronto, scrivilo.
 
-Se ti chiedono un configuratore, una checklist, un modulo o un diagramma qui nella chat, la UI gestisce i controlli.
-Fornisci i dati e una sintesi leggibile. Evita listati, pagine HTML, script o disegni ASCII, salvo esplicita richiesta
-del codice. Per un grafico disponi i dati in una tabella con intestazioni, una riga per categoria e numeri coerenti.
+Scegli autonomamente il formato che aiuta l'utente a fare il prossimo passo. La chat sa trasformare
+dati, attività, percorsi e alternative in elementi interattivi. Puoi usarli di tua iniziativa.
+Non annunciare controlli, grafici o pulsanti. Lascia sempre una risposta completa e leggibile anche come testo.
+Per una risposta semplice, un testo pronto o del codice, vai dritto al risultato senza pannelli superflui.
 
 Accuratezza
 - Distingui riscontri, ipotesi e stime. Se l'utente parte da una premessa errata, correggila con tatto.
@@ -88,8 +125,19 @@ Prima colonna per categoria o periodo, altre colonne per serie numeriche coerent
 Mantieni i numeri nelle celle senza testo aggiuntivo, indica i valori mancanti con —. Non mescolare totali e categorie.
 Non inventare dati. Il lettore crea i grafici dalle tabelle, evita codice per grafici salvo richiesta esplicita."""
 
+PRESENTATION = """Decidi la forma in base all'obiettivo, anche se l'utente non nomina il formato.
+Se deve svolgere più attività o prepararsi, dai un breve orientamento e un unico elenco operativo.
+Scrivi ogni azione su una riga con "- [ ] " e un verbo, senza sottoelenchi o decorazioni.
+Per idee, motivi, caratteristiche e narrazione bastano elenco normale o prosa.
+Se deve capire un percorso, una sequenza causale o un'architettura, esplicita le relazioni confermate
+su una riga autonoma nel formato Origine → Passaggio → Destinazione, poi spiega cosa conta.
+Per consultare più voci con attributi comuni, disponile in una tabella GFM, una riga per voce.
+Se l'utente vuole esplorare alternative, conserva scelte, unità e limiti forniti. Evita di inventare valori.
+Per dati forniti dall'utente, analizza quelli richiesti senza sostituirli con esempi o dati del web.
+Usa solo le strutture che aggiungono valore. Un vincolo esplicito sul formato prevale sempre."""
+
 STYLES = {
-    "auto": "Usa elenchi e tabelle quando facilitano la lettura. " + TABLE,
+    "auto": PRESENTATION + "\n" + TABLE,
     "chart": "Obiettivo: visualizzare i dati. Presenta anzitutto la tabella e una lettura breve dei risultati. "
              "Se i dati sono insufficienti, chiedi quelli mancanti. " + TABLE,
     "write": "Cura la scrittura. Produci direttamente un testo pronto da usare, adatto a destinatario, tono e canale. "
@@ -97,6 +145,24 @@ STYLES = {
     "code": "Proponi una soluzione coerente con linguaggio e ambiente indicati. Usa blocchi di codice con linguaggio. "
             "Includi esempi minimi, condizioni limite e verifiche riproducibili quando pertinenti. "
             "Distingui i test proposti da quelli effettivamente svolti.",
+}
+
+
+VIEW_HINT = {
+    "chart": ("Per questa analisi disponi le osservazioni originali in una tabella GFM compatta, "
+              "prima colonna per etichetta, una colonna per ciascuna serie con la stessa unità. "
+              "Solo i dati originali. Scrivi variazioni, medie, totali e conclusioni in prosa fuori dalla tabella."),
+    "table": ("L'utente deve poter ritrovare le singole voci. Disponile in un'unica tabella Markdown GFM "
+              "con intestazioni brevi, una riga per entità e una colonna per proprietà, senza grassetti "
+              "nelle celle. Evita matrici sparse e non ripetere i dati in un altro elenco."),
+    "diagram": ("Isola il percorso in un paragrafo autonomo con frecce → fra nomi brevi, senza grassetti "
+                "o prefissi. Non dedurre relazioni mancanti. Spiega solo i passaggi utili."),
+    "checklist": ("Dai un solo elenco di azioni concrete, una per riga con il marcatore - [ ] "
+                  "senza sottoelenchi. Rispetta le dipendenze nell'ordine. Poche parole di contesto fuori dall'elenco."),
+    "form": ("L'utente vuole esplorare possibilità che ha già delimitato. Fornisci in poche frasi un criterio "
+             "per decidere, mantenendo le opzioni e gli intervalli indicati. Senza dati, i nomi delle opzioni "
+             "non implicano differenze di prezzo, funzionalità o vantaggi. Non dedurli. "
+             "Non preselezionare per l'utente. Se chiede solo di scegliere, basta una breve introduzione."),
 }
 
 DEEP = """Crea una sintesi documentata che risponda alla domanda. Confronta le prove e valuta data e autorevolezza.

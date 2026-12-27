@@ -370,7 +370,7 @@ function paint(node,m){
  if(x.some(Boolean))answer.querySelectorAll('pre,.tablewrap').forEach((e,i)=>{if(x[i])e.scrollLeft=x[i]});
  node.classList.toggle('writing',m.status==='streaming');
  window.StrataInteractive?.paint(node,m,chat?.id);
- if(m.status!=='streaming'){
+ if(m.status!=='streaming'&&m.plain!==true){
   if(!node.querySelector('.si-plot'))window.StrataCharts?.enhance(answer,m);
   window.StrataLab?.enhance(answer,m);
  }
@@ -595,7 +595,7 @@ function setStream(run,event){
   case 'reasoning':m.reasoning=(m.reasoning||'')+event.text;break;
   case 'event':m.events.push(event);break;
   case 'error':m.error=event.error;break;
-  case 'done':m.status=event.status;run.done=true;break;
+  case 'done':m.status=event.status;if(event.plain===true)m.plain=true;run.done=true;break;
  }
  if(!run.timer)run.timer=setTimeout(()=>{
   run.timer=null;if(!ended&&chat===run.chat&&stream===run){paint($('thread').lastChild,m);scroll()}

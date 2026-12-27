@@ -1476,7 +1476,8 @@ def _corroborated(rows, code, owners):
 
 
 _NO_WEB = re.compile(
-    r"(?i)\b(?:senza (?:usare |consultare |attivare |fare (?:una )?ricerc\w* (?:su )?)?(?:il )?"
+    r"(?i)\b(?:(?:niente|nessuna) (?:ricerch[ae]|ricerca|web|internet|fonti esterne)|"
+    r"senza (?:usare |consultare |attivare |fare (?:una )?ricerc\w* (?:su )?)?(?:il )?"
     r"(?:web|internet|cercare|ricerche|fonti esterne)|non (?:cercare|navigare|fare (?:una )?ricerc\w*|usare (?:la )?ricerca web|"
     r"usare (?:il )?(?:web|internet)|consultare (?:il )?(?:web|internet))|solo in locale|(?:^offline|(?:rispondi|resta|stay|answer) offline)|"
     r"without (?:using )?(?:the )?(?:web|internet|browsing|searching|external sources)|"
@@ -1535,6 +1536,63 @@ def _local_scope(text, has_files=False):
                 or re.search(r"(?i)\b(?:allegat[oi]|testo seguente|questo testo|nel file|attached file|"
                              r"these data|this text|mio documento|nostra conversazione)\b", text)
                 or "\x60\x60\x60" in text)
+
+
+_INPUT_CONTEXT = re.compile(
+    r"(?i)\b(?:mi[oaie]|nostr[oaie]|miei|nostri|devo|dobbiamo|ho|abbiamo|posso|possiamo|"
+    r"quest[ie] (?:sono|dati|numeri|valori|voci|alternative)|"
+    r"aiutami a (?:organizzar\w*|preparar\w*|pianificar\w*)|organizza\w*|pianifica\w*|"
+    r"non dimenticar\w*|da fare|cose da portare|fare ordine|provar\w* (?:più |diverse |alcune )?combinazioni|"
+    r"personal[ei]|preferenze|ecco|seguent[ie]|my|our|i (?:need|have|am|can)|we (?:have|need)|"
+    r"organize|organise|plan my|these (?:are|numbers|values|data)|help me (?:plan|prepare))\b")
+_INPUT_STALE = re.compile(r"(?i)\b(?:ultim[ie]\s+(?:\d+\s+)?(?:mesi|giorni|anni|settimane|trimestri)|"
+                          r"last\s+(?:\d+\s+)?(?:months|weeks|days|years|quarters))\b")
+_INPUT_EXTERNAL = re.compile(
+    r"(?i)\b(?:normativ\w*|scienz\w*|medic\w*|dosagg\w*|sintom\w*|controindicazion\w*|"
+    r"regolament\w*|obbligatori\w*|legislativ\w*|sicurezz\w*|tassazion\w*|fonti|"
+    r"ricerc\w*|cerc\w*|su internet|sul web|meteo|verific\w*|mercato|benchmark|quotazion\w*|"
+    r"statistic\w* ufficial\w*|rispetto (?:a|al|alla) (?:una |la )?media (?:nazionale|del)|"
+    r"regulations?|medical|safety|market|weather|lookup|browse|sources?|research)\b")
+
+
+def _supplied_task(text, data):
+    """A local planner verdict needs evidence of user-supplied work, not just a topic."""
+    if data.get("mode") not in ("given", "local") or len(text) > 3500:
+        return False
+    numeric = len(re.findall(r"(?<!\w)\d+(?:[.,]\d+)?(?!\w)", text))
+    scope = _INPUT_STALE.sub("", text) if numeric >= 3 else text
+    scope = re.sub(r"(?i)\b(?:senza|non (?:mi )?(?:servono|voglio|includere)|no)\s+"
+                   r"(?:(?:i|dei|indicazioni sui)\s+)?(?:prezzi|costi|prices|pricing)\b", "", scope)
+    if (_REQUEST_LOOKUP.search(text) or _EXTERNAL.search(text) or _REQUIRED.search(scope)
+            or _INPUT_EXTERNAL.search(text) or _explicit_sites(text)):
+        return False
+    # Check that the supplied material really occurs in the request, in distinct spans.
+    # The model cannot opt an arbitrary factual noun phrase out of the web policy.
+    material = data.get("material")
+    copied = False
+    if (data.get("mode") == "given" and data.get("purpose") in ("organize", "analyze", "explain", "configure")
+            and isinstance(material, list) and 2 <= len(material) <= 6):
+        body = " ".join(text.casefold().split())
+        parts = [" ".join(x.casefold().split()) for x in material if isinstance(x, str)]
+        if len(parts) == len(material) and len(set(parts)) == len(parts):
+            copied = True
+            for part in sorted(parts, key=len, reverse=True):
+                if not 2 <= len(part) <= 160 or part not in body or not any(c.isalnum() for c in part):
+                    copied = False
+                    break
+                body = body.replace(part, "\0", 1)
+    supplied = bool(_INPUT_CONTEXT.search(text))
+    structured = numeric >= 3 or len(re.findall(r"[,;\n→]|->", text)) >= 2
+    alternatives = len(re.findall(r"(?i)\b(?:tra|fra|oppure|o|between|either|or)\b", text)) >= 2
+    if supplied and (copied or structured or alternatives):
+        return True
+    if copied and structured and len(text.split()) >= 7:
+        return True
+    # An open-ended personal plan is creative work. Old models may choose local
+    # without quotes. Only accept that when the request actually asks to organize.
+    return bool(supplied and re.search(
+        r"(?i)\b(?:organizzar\w*|organizza\w*|pianifica\w*|non dimenticar\w*|cose da fare|"
+        r"prepararmi|prepararci|prepare for|help me (?:plan|prepare)|organize my|organise my)\b", text))
 
 
 _EXPLICIT_URL_MARKER = re.compile(r"(?i)\bhttps?://")
@@ -1844,7 +1902,10 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
     if not codes and prior and not brand and _brand(prior) and _codes(prior) and len(text) < 100 and re.match(
             r"(?i)^(?:e )?(?:quanto (?:costa|pesa|dista|consuma)|quanti (?:lumen|watt|pollici)|quante (?:porte|ore)|ha |supporta |costa |funziona |qual è (?:il suo|la sua)|il prezzo|la risoluzione)", text):
         brand, codes = _brand(prior), _codes(prior)
-    if not force and not codes and re.fullmatch(r"(?i)(?:ciao|grazie|ok|salve|buongiorno|buonasera|hi|hello|thanks|thank you|come stai|how are you)[. !?]*", text):
+    if not force and not codes and re.fullmatch(
+            r"(?i)\s*(?:(?:ciao|salve|buongiorno|buonasera|buondì|ehi|hey|hello|hi)[, .!?]*"
+            r"(?:(?:come (?:stai|va|butta)|tutto bene|come te la passi|how (?:are you(?: doing)?|is it going)))?"
+            r"|grazie(?: mille)?|ok|thanks|thank you|come stai|come va|how are you)[. !?]*", text):
         return None, "", None
     queries = []
     alternate = ""
@@ -1855,8 +1916,15 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
         if (agent and not allowed and not force and not has_files and not codes and not brand
                 and not any(p.search(text) for p in (_FRESH, _YEAR, _EXTERNAL, _REQUEST_LOOKUP))):
             cached = _reusable(previous, prior)
+        offered = None
+        if (agent and not (force or has_files or codes or brand or allowed or cached)
+                and _supplied_task(text, {"mode":"local"})):
+            import studio_autorich
+            offered = studio_autorich.offer(text)
+        guidance = (studio_prompts.supplied_plan(today.isoformat(), offered) if offered
+                    else studio_prompts.search_plan(today.isoformat(), force, bool(cached)))
         raw = await _plan(plan, [
-            {"role": "system", "content": studio_prompts.search_plan(today.isoformat(), force, bool(cached))},
+            {"role": "system", "content": guidance},
             {"role": "user", "content": json.dumps({"domanda": text[:3500], "tema_precedente": prior[:140]}, ensure_ascii=False)}])
         try:
             data = json.loads(raw.strip().removeprefix('```json').removesuffix('```').strip())
@@ -1865,6 +1933,19 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
         except (ValueError, AttributeError, TypeError, RecursionError):
             data = {}
         mode = data.get("mode")
+        if offered and mode == "perform":
+            agent.presentation = "form" if offered == "configure" else "chart"
+            agent.presentation_action = offered
+            return None, "", None
+        if not (force or has_files or codes or brand or allowed) and _supplied_task(text, data):
+            if agent and data.get("view") in ("chart","checklist","diagram","table","form","text"):
+                agent.presentation = data["view"]
+                # Compact, grounded responses are tools the planner may select.
+                # Other purposes still receive the full generated explanation.
+                if (mode == "given" and (data.get("purpose"), agent.presentation) in
+                        (("configure","form"), ("analyze","chart"))):
+                    agent.presentation_action = data["purpose"]
+            return None, "", None
         if (agent and mode == "calculate" and not force and not has_files and not codes
                 and not brand and not _EXTERNAL.search(text) and not _FRESH.search(text)):
             if await agent.math(data.get("expression"), text):

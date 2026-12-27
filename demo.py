@@ -14,6 +14,7 @@ import httpx
 from fastapi import FastAPI, Request
 from starlette.responses import JSONResponse, RedirectResponse, Response
 import studio_api
+import studio_autorich
 import studio_tools
 import studio_rich
 import studio_visual
@@ -89,6 +90,19 @@ def create_app(port=PORT):
             return
         if await studio_rich.direct(job):
             return
+        # Simulate the planner's decision only for locally verifiable tools.
+        # Both the calculations and the rendered result use production code.
+        if job.rich and job.reply.get("style") == "auto":
+            if studio_rich._PLAIN.search(job.text):
+                job.reply["plain"] = True
+            tool = studio_autorich.offer(job.text)
+            if tool == "analyze" or tool == "configure" and studio_autorich._ranges(job.text):
+                job.reply.update(presentation_action=tool,
+                                 presentation_hint="chart" if tool == "analyze" else "form")
+                if await studio_autorich.direct_given(job):
+                    return
+                job.reply.pop("presentation_action")
+                job.reply.pop("presentation_hint")
         await studio_api.complete(gateway, job.actor, job.profile, None, [], job.emit)
 
     real_dispatch = studio_api.dispatch

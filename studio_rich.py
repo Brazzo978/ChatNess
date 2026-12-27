@@ -517,8 +517,15 @@ _INTENTS = {
 _INTENTS = {kind: re.compile(expression, re.I) for kind, expression in _INTENTS.items()}
 _DOWNLOAD_INTENT = re.compile(r"\b(?:download\w*|scaric\w*|upload\w*|trasfer\w*|transfer\w*|caricar\w*)\b", re.I)
 _DOWNLOAD_TIME = re.compile(r"\b(?:temp[oi]|velocit[àa]|speed|time|quanto|how long|mbps|gbps|calcolator\w*)\b", re.I)
-_PLAIN = re.compile(r"\b(?:solo\s+(?:testo|markdown)|plain\s+text\s+only|text\s+only|"
-                    r"senza\s+(?:componenti|interattivit[àa]|riquadri))\b", re.I)
+_PLAIN = re.compile(
+    r"\b(?:(?:solo|soltanto|esclusivamente|unicamente)\s+(?:il\s+|in\s+)?(?:testo|markdown|prosa|json|csv|codice)"
+    r"|(?:testo|markdown)\s+(?:e basta|soltanto)|(?:rispondi|scrivi)\s+in\s+(?:forma\s+)?(?:discorsiva|prosa)"
+    r"|(?:plain\s+)?(?:text|markdown|json|code)\s+only|(?:only|just)\s+(?:plain\s+)?(?:text|markdown|json|code)"
+    r"|(?:senza|niente|nessun[ao]?|non (?:voglio|mettere|usare|aggiungere|mostrare|creare)|"
+    r"no|without|do not (?:add|show|use))\s+(?:(?:un[ao]?|i|le|gli|alcun[ao]?|any)\s+)?"
+    r"(?:componenti|interattivit[àa]|riquadri|elementi interattivi|controlli interattivi|"
+    r"grafic[oi]|tabell[ae]|checklist|diagramm[ai]|pannell[oi]|widget[s]?|charts?|tables?|diagrams?|"
+    r"interactive (?:controls|elements|views)|rich (?:ui|chat)))\b", re.I)
 _SUPPORT = {"markdown", "text", "card", "row", "grid"}
 _TABLE_INTERACTION = re.compile(r"\b(?:ordinabil\w*|filtrabil\w*|interattiv\w*|paginazion\w*|"
                                 r"sortable|filterable|interactive|filtering|pagination)\b", re.I)

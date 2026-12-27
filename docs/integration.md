@@ -28,6 +28,8 @@ Configure the ASGI processes with a service manager. Keep service secrets in pro
 
 ## Reconnection, privacy and retention
 
+For requests with a `style` field, the NDJSON stream begins with an `accepted` record containing the request ID after the turn has been saved. A successful HTTP response acknowledges the request. Read through the terminal `done` record and check `status`. A `plain: true` flag suppresses automatic visuals on the completed turn and in history. Unknown event types should be ignored. Clients without the `style` field keep the original sequence.
+
 The first stream belongs to a server-side job. A disconnected browser can reconnect to the active chat. Explicit Stop requests cancellation. Shutdown, process loss, an upstream interruption or a reboot can end the turn. Drain active turns before rolling out a new version. History can contain user text, attachments, evidence, optional context and media contact sheets. Restrict its location, backups and logs. Workspace file expiration applies separately from conversation retention.
 
 Optional personal context belongs to a signed-in user and is editable or removable. The application stores schedules as in-app reminders. A due prompt remains a draft until the user sends it. The model cannot create external schedules or impersonate the user.

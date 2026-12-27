@@ -23,13 +23,19 @@ python demo.py
 
 Open [127.0.0.1:8765](http://127.0.0.1:8765/) and send `demo` for a chart, two sliders, a checklist and a diagram. Try `Quanto tempo serve per scaricare 100 GB a 100 Mbps?` for an interactive calculation. Send other text to try a simulated stream, Stop and history. Demo history is temporary and the service binds to loopback. Keep the demo private. It has no production authentication, live model, web search or VM execution.
 
+### Try automatic replies
+
+Send `Vendite: gennaio 100, febbraio 135, marzo 80, aprile 170. Come vanno?` and switch between a line graph and bars. Try `Posso scegliere da 2 a 8 core e da 4 a 16 GB di RAM. Mi aiuti a decidere?` and change a slider before inserting the result into the composer.
+
+The demo simulates the choice of tool for these input shapes. It runs the actual series calculations, validation and interface locally. In a connected deployment the model chooses when to use a tool. See [automatic presentation](docs/rich-chat.md#how-automatic-presentation-works) for more examples and limits.
+
 ## What the full integration does
 
 | In the conversation | Under the hood |
 | --- | --- |
 | Start a task, close the tab, then resume | A server-owned turn streams NDJSON, saves progress to SQLite and supports explicit cancellation. A gateway restart can interrupt an active turn. |
 | Ask for current information or compare products | The planner can search SearXNG, read and find passages, follow links, compare publishers, calculate and revise. Source cards distinguish search excerpts from opened pages. |
-| Ask for a chart, form, checklist or diagram | The server validates a versioned JSON component tree. The client renders known controls and retains a readable text fallback. Editing a control does not generate another model request. |
+| Describe data, a process or work to organize | The model can choose a chart, filterable table, checklist, form or diagram automatically. The server validates a versioned JSON component tree. The client renders known controls and retains a readable text fallback. Editing a control does not generate another model request. |
 | Create or revise a file | A disposable KVM guest receives the selected inputs and approved public sources. Results have private downloads and expire after 24 hours of workspace inactivity. |
 | Inspect an image or video | A vision profile can examine images. A guest samples a video into a timestamped contact sheet with up to 16 frames. The sheet can miss events between frames. |
 | Work on a draft | Canvas, code blocks, document previews and export tools live beside the conversation. |

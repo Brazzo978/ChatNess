@@ -333,7 +333,12 @@ window.StrataInteractive = (() => {
     const tabs=el('div','si-tabs');
     const line=button('Linee',()=>mode('line')), bar=button('Barre',()=>mode('bar'));
     tabs.append(line,bar);
-    const box=section(b.yAxisLabel||'Grafico',tabs);
+    const single=ctx.inline&&series.length===1;
+    const name=single?series[0].label:'Grafico';
+    const title=ctx.inline&&(!b.yAxisLabel||b.yAxisLabel.length<=10)
+      ?name+(b.yAxisLabel&&!name.includes(b.yAxisLabel)?' ('+b.yAxisLabel+')':'')
+      :b.yAxisLabel||name;
+    const box=section(title,tabs);
     const legend=el('div','si-legend'), read=el('div','si-read');
     const frame=el('div','si-frame'), keys=el('div','si-x'), axis=el('div','si-axis');
     const plot=el('div','si-plot'), graphics=svg('svg',{viewBox:'0 0 360 160',preserveAspectRatio:'none','aria-hidden':'true'});
@@ -353,7 +358,8 @@ window.StrataInteractive = (() => {
     if(series.length===1){labels[0].disabled=true;}
     plot.append(graphics,cursor,scrub);
     frame.append(axis,plot,keys);
-    box.append(legend,frame);
+    if(!single||!title.includes(name))box.append(legend);
+    box.append(frame);
     if(b.xAxisLabel)box.append(el('div','si-x-title',b.xAxisLabel));
     box.append(read);
     const details=el('details','si-details');
@@ -670,12 +676,15 @@ window.StrataInteractive = (() => {
     }
   }
   function snapshot(m) {
-    if(m?.role!=='assistant'||!Array.isArray(m.events))return null;
+    if(m?.role!=='assistant'||m.plain===true||!Array.isArray(m.events))return null;
     const events=m.events.filter(e=>e?.kind==='rich'&&e.action==='render');
     if(!events.length)return null;
     // Replay of an identical SSE event is idempotent. Only one snapshot
     // may supply a turn's UI. Invalid siblings get an inert fallback.
-    const unavailable={invalid:true};
+    const automatic=events.every(e=>e.automatic===true);
+    if(automatic&&m.status==='streaming')return null;
+    const inline=automatic?events[0].inline:undefined;
+    const unavailable=automatic?null:{invalid:true};
     try {
       const ui=events[0].ui, json=JSON.stringify(ui);
       if(!json||json.length>65536||new TextEncoder().encode(json).length>65536||
@@ -694,8 +703,10 @@ window.StrataInteractive = (() => {
         return nested?{...b,children:nested}:b;
       }
       const blocks=ui.blocks.map(b=>visit(b,1));
-      const textAlternative=events.every(e=>e.fallback===true)&&!!m.content?.trim();
-      return {blocks,refs,json,textAlternative,signature:json+JSON.stringify([...refs])+textAlternative};
+      if(automatic&&(blocks.length!==1||!blocks[0]||events.some(e=>e.inline!==inline)))return null;
+      const formAnswer=automatic&&!inline&&blocks.length===1&&blocks[0]?.type==='form'&&events.every(e=>e.direct===true);
+      const textAlternative=(!automatic||formAnswer)&&events.every(e=>e.fallback===true)&&!!m.content?.trim();
+      return {blocks,refs,json,textAlternative,inline,signature:JSON.stringify([json,[...refs],textAlternative,automatic,inline])};
     }catch{return unavailable;}
   }
   function build(ctx,b) {
@@ -764,24 +775,112 @@ window.StrataInteractive = (() => {
   }
   function exportText(m) {
     const snap=snapshot(m);
-    if(!snap?.blocks?.length)return [];
+    if(!snap?.blocks?.length||snap.inline)return [];
     // Keep an exported Markdown transcript inert, including preview content.
     return ['',...snap.blocks.flatMap(outline).flatMap(line=>String(line).split(/\r?\n/).map(x=>'    '+x)),''];
+  }
+  // Compare both the sanitized DOM and the source. GFM checkboxes are stripped
+  // by DOMPurify, while marked can pad or truncate malformed table rows.
+  function matchesTable(wrap,raw,b) {
+    const table=wrap.querySelector(':scope > table'), columns=tabular(b), rows=b.rows||b.data;
+    if(!table||table.rows.length!==rows.length+1||table.querySelector('td *:not(strong),th *:not(strong)'))return false;
+    const lines=raw.split('\n');
+    if(lines.length!==rows.length+2||lines.some(line=>
+      line.trim().replace(/^\||\|$/g,'').replace(/\\\|/g,'').split('|').length!==columns.length))return false;
+    const cells=[...table.rows].map(r=>[...r.cells].map(c=>c.textContent.trim()));
+    if(cells.some(r=>r.length!==columns.length)||columns.some((c,j)=>cells[0][j]!==c.label))return false;
+    const parsed=b.type==='chart'?window.StrataCharts?.extract(table):null;
+    return rows.every((r,i)=>columns.every(({key,label},j)=>{
+      const v=r[key], text=cells[i+1][j];
+      if(typeof v==='string'||typeof v==='boolean')return text===display(v);
+      if(v===null)return /^(?:—|–|-)?$/.test(text);
+      if(text===String(v)||text===display(v))return true;
+      const series=parsed?.series[j-1];
+      if(!series||series.name!==label||series.values[i]!==v)return false;
+      const unit=series.unit;
+      return !unit||label.includes(unit)||b.yAxisLabel===unit||
+        ({EUR:'€',USD:'$',GBP:'£',JPY:'¥'})[b.yAxisLabel]===unit;
+    }));
+  }
+  function flowTargets(node,raw,b,hits) {
+    if(b.nodes.length<2||b.edges.length!==b.nodes.length-1||
+      !b.nodes.slice(1).every((n,k)=>b.edges.some(e=>e.from===b.nodes[k].id&&e.to===n.id&&!e.label)))return;
+    const lines=raw.split('\n'), parts=[[]];
+    for(const child of node.childNodes){
+      if(child.nodeName==='BR')parts.push([]);
+      else parts.at(-1).push(child);
+    }
+    if(parts.length!==lines.length)return;
+    parts.forEach((part,index)=>{
+      const text=part.map(c=>c.textContent).join('').trim(), labels=text.split(/\s*(?:→|->|⇒)\s*/);
+      if(part.some(c=>c.nodeType!==3)||text!==lines[index].trim()||/[\[\]]/.test(text)||
+        labels.length!==b.nodes.length||labels.some((v,k)=>v!==b.nodes[k].label))return;
+      hits.push({raw:text,replace(root){
+        const paragraph=groups=>{
+          const p=el('p');
+          groups.forEach((group,j)=>{if(j)p.append(el('br'));p.append(...group);});
+          return p;
+        };
+        const before=index?paragraph(parts.slice(0,index)):null;
+        const after=index+1<parts.length?paragraph(parts.slice(index+1)):null;
+        node.replaceWith(...[before,root,after].filter(Boolean));
+        return ()=>{
+          node.replaceChildren(...paragraph(parts).childNodes);
+          before?.remove();after?.remove();root.replaceWith(node);
+        };
+      }});
+    });
+  }
+  function inlineTarget(answer,m,snap) {
+    if(!answer||!m.content||!window.marked?.lexer)return;
+    const b=snap.blocks[0], kind=snap.inline;
+    const spec=kind==='list'&&b.type==='checklist'?['list','ul,ol']:
+      kind==='table'&&['table','chart'].includes(b.type)?['table','.tablewrap']:
+      kind==='flow'&&b.type==='diagram'?['paragraph','p']:null;
+    if(!spec)return;
+    try {
+      const tokens=marked.lexer(m.content,{gfm:true,breaks:true}).filter(t=>t.type===spec[0]);
+      const nodes=[...answer.children].filter(n=>n.matches(spec[1]));
+      if(tokens.length!==nodes.length)return;
+      const hits=[];
+      nodes.forEach((node,i)=>{
+        const token=tokens[i], raw=token.raw.trim();
+        if(kind==='flow')return flowTargets(node,raw,b,hits);
+        if(node.querySelector('a,button,code,sup,sub,br,del,s,img,svg')||/[\[\]<>]/.test(
+          kind==='list'?raw.replace(/^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s+/gm,''):raw))return;
+        if(kind==='list'){
+          const items=[...node.children];
+          if(items.length!==b.items.length||token.items.length!==items.length||
+            items.some((li,k)=>li.tagName!=='LI'||li.querySelector('ul,ol,pre,blockquote')||
+              li.textContent.trim()!==b.items[k].label||!!token.items[k].checked!==!!b.items[k].checked))return;
+        }else if(!matchesTable(node,raw,b))return;
+        hits.push({raw,replace(root){node.replaceWith(root);return ()=>root.replaceWith(node);}});
+      });
+      if(hits.length===1)return hits[0];
+    }catch{ /* Keep the complete sanitized answer on parser or schema drift. */ }
   }
   function paint(node,m,chatId) {
     const snap=snapshot(m);
     const previous=mounted.get(node), answer=node.querySelector('.answer');
-    if(!snap||snap.blocks?.length===0){
+    const turn=m.id??m.request_id??node.dataset.turnId??host.chat()?.messages?.indexOf(m);
+    const same=previous&&previous.generation===generation&&previous.chatId===chatId&&previous.turn===turn&&
+      previous.signature===snap?.signature&&previous.content===m.content&&previous.message===m;
+    if(previous&&answer?.contains(previous.root)){
+      if(same)return;
+      previous.restore?.();
+    }
+    const target=snap?.inline?inlineTarget(answer,m,snap):null;
+    if(!snap||snap.blocks?.length===0||(snap.inline&&!target)){
       if(previous?.controlsAnswer&&answer)answer.hidden=false;
       previous?.root.remove();mounted.delete(node);return;
     }
-    const turn=m.id??m.request_id??node.dataset.turnId??host.chat()?.messages?.indexOf(m);
     if(previous&&previous.generation===generation&&previous.chatId===chatId&&previous.turn===turn&&
       previous.signature===snap.signature&&previous.root.parentNode===node)return;
     if(previous?.controlsAnswer&&answer)answer.hidden=false;
+    if(same&&target){previous.restore=target.replace(previous.root);return;}
     const root=el('div','si-root');
     let controlsAnswer=false;
-    const ctx={chatId,turn,sources:snap.refs,generation};
+    const ctx={chatId,turn,sources:snap.refs,generation,inline:snap.inline};
     if(snap.invalid)root.append(fallback());
     else {
       for(const b of snap.blocks)root.append(build(ctx,b));
@@ -791,6 +890,21 @@ window.StrataInteractive = (() => {
         save.classList.add('si-export');
         save.title='Esporta i dati originali della risposta';
         const footer=el('div','si-footer');
+        if(target){
+          const state=stateFor(ctx,{id:'$original',raw:target.raw},{expanded:false});
+          const original=el('pre','si-original',target.raw);
+          original.id='si-original-'+(++serial);
+          original.tabIndex=0;
+          const toggle=button('',()=>{state.expanded=!state.expanded;sync();});
+          const sync=()=>{
+            original.hidden=!state.expanded;
+            toggle.textContent=state.expanded?'Nascondi testo originale':'Mostra testo originale';
+            toggle.setAttribute('aria-expanded',String(state.expanded));
+          };
+          toggle.setAttribute('aria-controls',original.id);
+          toggle.classList.add('si-alt');
+          sync();footer.append(toggle);root.append(original);
+        }
         if(snap.textAlternative&&answer&&!root.querySelector('.si-fallback')){
           const state=stateFor(ctx,{id:'$alternative',json:snap.json},{expanded:false});
           const toggle=button('',()=>{state.expanded=!state.expanded;sync();});
@@ -810,8 +924,12 @@ window.StrataInteractive = (() => {
       }
     }
     previous?.root.remove();
-    (node.querySelector('.answer')||node.lastElementChild)?.after(root);
-    mounted.set(node,{root,generation,chatId,turn,controlsAnswer,signature:snap.signature});
+    let restore;
+    if(target){
+      if(root.querySelector('.si-fallback')){mounted.delete(node);return;}
+      restore=target.replace(root);
+    }else (answer||node.lastElementChild)?.after(root);
+    mounted.set(node,{root,generation,chatId,turn,controlsAnswer,restore,signature:snap.signature,content:m.content,message:m});
   }
   return Object.freeze({init(api){host=api;},paint,exportText,reset});
 })();

@@ -76,6 +76,35 @@ class DemoTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([x["type"] for x in layout["children"]],["chart","form","checklist","diagram"])
         self.assertIn("Assistente → Ricerca",saved["content"])
 
+    async def test_automatic_views_are_derived_from_the_input(self):
+        await self.login()
+        for text, expected in (
+                ("Vendite: gennaio 100, febbraio 135, marzo 80, aprile 170. Come vanno?", "chart"),
+                ("Posso provare da 2 a 8 core e da 4 a 16 GB di RAM. Aiutami a decidere.", "form"),
+                ("Solo testo. Vendite: gennaio 100, febbraio 135, marzo 80, aprile 170.", None)):
+            chat = (await self.client.post("/chat-api/chats", headers=self.headers())).json()["id"]
+            r = await self.client.post(f"/chat-api/chats/{chat}/send", headers=self.headers(),
+                files={"text":(None,text),"web":(None,"0"),"style":(None,"auto")})
+            frames = [json.loads(d) for d in r.text.splitlines()]
+            self.assertEqual(frames[0]["type"],"accepted")
+            self.assertEqual(frames[-1]["status"],"done")
+            saved = (await self.client.get(f"/chat-api/chats/{chat}")).json()["messages"][-1]
+            views = [e for e in saved["events"] if e["kind"] == "rich"]
+            if not expected:
+                self.assertEqual(views,[])
+                self.assertTrue(saved["plain"])
+                continue
+            event, = views
+            self.assertTrue(event["automatic"])
+            block, = event["ui"]["blocks"]
+            self.assertEqual(block["type"],expected)
+            if expected=="chart":
+                self.assertIn("70%",saved["content"])
+                self.assertEqual([x["c1"] for x in block["data"]],[100,135,80,170])
+            else:
+                self.assertEqual([x["max"] for x in block["fields"]],[8,16])
+                self.assertIn("RAM",saved["content"])
+
     async def test_stop(self):
         await self.login()
         chat = (await self.client.post("/chat-api/chats", headers=self.headers())).json()["id"]

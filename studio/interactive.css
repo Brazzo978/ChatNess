@@ -186,3 +186,9 @@
   .si-level span,.si-output,.si-tabs .si-btn[aria-pressed=true] { border:1px solid CanvasText }
   .si-plot svg,.si-dot { forced-color-adjust:none }
 }
+
+.answer .si-root { margin-block:1em }
+.answer .si-head h3 { margin:0 auto 0 0; font-size:16px; line-height:1.35 }
+.answer .si-root p.si-note { margin:0 }
+.answer .si-original { min-width:0; max-width:100%; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; background:var(--code); border-radius:10px; font-size:13px }
+.answer .si-original:focus-visible { outline:2px solid var(--accent); outline-offset:2px }

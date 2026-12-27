@@ -50,6 +50,45 @@ class DocumentProjection(unittest.TestCase):
         self.assertEqual(extract_measurements(skipped), [])
         self.assertEqual([r["value"] for r in extract_measurements(adjacent)], ["77"])
 
+    def test_explicit_axes_override_only_the_table_orientation(self):
+        for instructions in ("Metti i modelli in colonna.", "Una colonna per prodotto.",
+                             "Models as columns.", "Metti le misure sulle righe.",
+                             "One row for each measurement.", "Un modello per colonna."):
+            with self.subTest(instructions=instructions):
+                p = self.prepare(QUESTION + " " + instructions)
+                projected = tables.selected('{"vista":"modelli"}', p, self.rows)
+                self.assertIn("| ZX-731A | ZX-732B |", projected)
+                self.assertFalse(tables.selected('{"vista":"sintesi"}', p, self.rows))
+        for instructions in ("Una riga per modello.", "Models as rows.", "Mostra le misure in colonna."):
+            with self.subTest(instructions=instructions):
+                p = self.prepare(QUESTION + " " + instructions)
+                projected = tables.selected('{"vista":"misure"}', p, self.rows)
+                self.assertIn("| ZX-731A | 58 [7]", projected)
+        for ambiguous in ("Non mettere i modelli in colonna.", "Modelli in colonna o prodotti in riga?"):
+            self.assertEqual(tables._requested_rows(ambiguous), "")
+
+    def test_read_merging_cannot_invent_a_cell_across_distinct_excerpts(self):
+        import studio_agent
+        from studio_measurements import extract_measurements
+        old = "PDF · Pagina 1 — Parametri del dispositivo, dimensioni in cm Profondità"
+        new = "PDF · Pagina 1 — 91 Valore non pertinente"
+        mixed = studio_agent._merge_read(old, new, "dimensioni", "profondità")
+        self.assertIn("\f", mixed)
+        self.assertEqual(extract_measurements(mixed), [])
+        adjacent = old + "\n" + new
+        expanded = studio_agent._merge_read(adjacent, "PDF · Pagina 1 — Altri parametri", "parametri", "dati")
+        self.assertEqual([r["value"] for r in extract_measurements(expanded)], ["91"])
+
+    def test_targeted_pdf_search_keeps_nonconsecutive_passages_separate(self):
+        import studio_research as web
+        lines = ["start", "a", "skipped", "b", "end"]
+        passages = [(0, i, "PDF · Pagina 1 — " + ("match " if i in (0, 4) else "") + x)
+                    for i, x in enumerate(lines)]
+        excerpt = web._find_nearby(passages, [1] * 5, "match", clipped=set())
+        self.assertNotIn("skipped", excerpt)
+        self.assertEqual(excerpt.count("\f"), 1)
+        self.assertLess(excerpt.index("start"), excerpt.index("end"))
+
     def test_cells_follow_the_question_and_not_search_order(self):
         p = self.prepare()
         answer = tables.selected('{"vista":"modelli"}', p, self.rows)
@@ -157,6 +196,24 @@ class ProjectionFlow(unittest.IsolatedAsyncioTestCase):
                                    emit=emit, parts=parts, files=[], actor={}, profile={}, g=None,
                                    model={"efforts": ["none", "low"]}, effort="low")
         self.messages = [{"role": "system", "content": "system"}, {"role": "user", "content": api.content(parts)}]
+
+    async def test_planner_receives_only_document_measurements_from_the_respective_source(self):
+        import studio_agent
+        import studio_research
+        plan = AsyncMock(return_value='{"tool":"review","ids":[1,2]}')
+        reads = AsyncMock(side_effect=AssertionError("unexpected additional read"))
+        with patch.object(studio_research, "_read_page", reads):
+            await studio_agent.Agent(plan, self.job.emit).run(
+                QUESTION, self.rows, ["ZX-731A", "ZX-732B"], products=studio_research._product_codes(QUESTION))
+        plan.assert_awaited_once()
+        choices = json.loads(plan.await_args.args[0][1]["content"])["fonti"]
+        self.assertEqual(len(choices), 2)
+        for choice, expected, other in zip(choices, ("64 cm", "58 cm"), ("41 L/ciclo", "32 L/ciclo")):
+            fields = ", ".join(choice["misure_lette"])
+            self.assertIn(expected, fields)
+            self.assertNotIn(other, fields)
+            self.assertNotIn("601", fields)
+        reads.assert_not_awaited()
 
     async def test_report_uses_metered_selection_and_repeats_no_source_request(self):
         with patch.object(api, "collect", AsyncMock(return_value='{"vista":"misure"}')) as select, \

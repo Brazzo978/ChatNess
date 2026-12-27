@@ -263,7 +263,20 @@ def _literal(text):
     return re.sub(r" *([._:/-]) *", r"\1", " ".join(text.casefold().split()))
 
 
-def _find_nearby(passages, sections, needle):
+def _pdf_samples(chosen, clipped):
+    """Preserve gaps and original order in excerpts of an extracted document."""
+    result = []
+    previous = None
+    for n, part in sorted(chosen):
+        if previous is not None:
+            contiguous = n == previous + 1 and previous not in clipped
+            result.append("\n" if contiguous else "\f\n")
+        result.append(part)
+        previous = n
+    return "".join(result)
+
+
+def _find_nearby(passages, sections, needle, *, clipped=None):
     """Return original matching paragraphs and their neighbors within the same section."""
     term = _literal(needle)
     if not term:
@@ -283,7 +296,9 @@ def _find_nearby(passages, sections, needle):
         line = passages[j][2]
         if len(line) <= remaining:
             chosen.append(j)
-            remaining -= len(line) + 1
+            remaining -= len(line) + (2 if clipped is not None else 1)
+    if clipped is not None:
+        return _pdf_samples([(i, passages[i][2]) for i in chosen], clipped)
     return "\n".join(passages[i][2] for i in sorted(chosen))
 
 
@@ -478,7 +493,7 @@ def _pdf_passages(text, question, needle=""):
     if needle:
         passages = [(len(terms & _terms(body)), i, "PDF · " + page + " — " + body)
                     for i,(page,body) in enumerate(samples)]
-        return _find_nearby(passages, [page for page,_ in samples], needle)
+        return _find_nearby(passages, [page for page,_ in samples], needle, clipped=clipped)
     order = sorted(range(len(samples)), key=lambda n: -len(terms & _terms(samples[n][1])))
     remaining = PAGE_CHARS
     chosen = []
@@ -493,17 +508,7 @@ def _pdf_passages(text, question, needle=""):
             break
     if sum(len(s) for _, s in samples) < 60:
         return ""
-    # Separate discontinuous samples so downstream readers cannot join a
-    # label to a value across a skipped region of the same page.
-    result = []
-    previous = None
-    for n, part in sorted(chosen):
-        if previous is not None:
-            contiguous = n == previous + 1 and previous not in clipped
-            result.append("\n" if contiguous else "\f\n")
-        result.append(part)
-        previous = n
-    return "".join(result)
+    return _pdf_samples(chosen, clipped)
 
 
 class _Anchors(HTMLParser):

@@ -207,6 +207,8 @@ Articoli che riprendono uno stesso comunicato contano come un unico riscontro. F
 discordanti verifica le condizioni e segnala il conflitto residuo. A parità di pertinenza privilegia un passaggio letto e
 specifico. Evita soluzioni automatiche di esercizi, aggregatori e pagine promozionali se hai fonti migliori.
 Se hai solo fonti deboli o discordanti, cerca un riscontro più solido prima di concludere, se possibile.
+Il campo misure_lette riporta valori e unità estratti dal documento della singola fonte. Se copre già
+i dati richiesti per ogni modello verificato, concludi con review senza ripetere la lettura.
 Quando serve dedurre un totale, una differenza o una conversione, usa il calcolatore sui dati delle fonti.
 - {"tool":"answer","ids":[1,2]} per concludere subito quando hai una risposta semplice e diretta.
   Usa ids vuoto solo se mancano riscontri e hai esaurito le alternative.

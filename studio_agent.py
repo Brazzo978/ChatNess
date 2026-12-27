@@ -126,6 +126,23 @@ def _merge_read(previous, passage, focus, question, exact=False):
             if i < len(group) and group[i] not in kept and len(group[i]) <= remaining:
                 kept.add(group[i])
                 remaining -= len(group[i])+1
+    # Reordering snippets must not create adjacency inside PDF rows. Keep
+    # contiguous original regions together and put a boundary at every gap.
+    if previous.startswith("PDF · ") or passage.startswith("PDF · "):
+        visible, selected = set(), []
+        for source in (previous, passage):
+            adjacent = False
+            for line in source.split("\n"):
+                value = line.removesuffix("\f")
+                if not value or value in visible or value not in kept:
+                    adjacent = False
+                    continue
+                prefix = ("\n" if adjacent else "\f\n") if selected else ""
+                selected.append(prefix + value)
+                visible.add(value)
+                adjacent = not line.endswith("\f")
+        merged = "".join(selected)
+        return merged if merged and len(merged) <= web.PAGE_CHARS + 1050 else previous
     # Keep the original reading order within each excerpt. Never splice lines.
     return "\n".join(dict.fromkeys(line for line in (passage+"\n"+previous).splitlines() if line in kept))
 
@@ -263,6 +280,17 @@ class Agent:
                         "letto":bool(row.get("passaggi")), "trova":web._can_find(row["url"]),
                         "passaggio":_agent_passage(row.get("passaggi", ""),focus,view_chars),
                         "estratto":row.get("estratto", "")[:220]} for n,row in enumerate(pool,1)]
+            if len(products) >= 2:
+                # A short snippet of a PDF often ends between a label and its value.
+                # Give the planner any complete fields before it spends another read.
+                from studio_measurements import extract_measurements
+                for choice, row in zip(choices, pool):
+                    if not row.get("verifica_documento") or not row.get("passaggi"):
+                        continue
+                    fields = [f'{m["label"]} · {m["value"]} {m["unit"]}'
+                              for m in extract_measurements(row["passaggi"]) if len(m["value"]) <= 15]
+                    if fields:
+                        choice["misure_lette"] = fields
             for choice, links in zip(choices, link_choices):
                 if links:
                     choice["collegamenti"] = [

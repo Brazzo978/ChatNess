@@ -162,6 +162,23 @@ def prepare(question, sources, events):
     return Projection(question, tuple(headers), tuple(rows), lang_en)
 
 
+def _requested_rows(question):
+    """Keep explicit axes, independently of the order in which the source pages arrived."""
+    if re.search(r"(?i)\b(?:non|senza|invece|anziché|not|instead|without)\b", question):
+        return ""
+    items = r"(?:modell[oi]|prodott[oi]|sigl[ae]|models?|products?|items?)"
+    fields = r"(?:misur[ae]|caratteristic(?:a|he)|parametr[oi]|specific(?:a|he)|metrics?|measurements?|fields?)"
+    rows = r"(?:rig(?:a|he)|rows?)"
+    columns = r"(?:colonn[ae]|columns?)"
+    orders = set()
+    for labels, same, transposed in ((items, "modelli", "misure"), (fields, "misure", "modelli")):
+        for axis, orientation in ((rows, same), (columns, transposed)):
+            if (re.search(rf"(?i)\b{labels}\s+(?:(?:in|su|per|nelle|sulle|as|on|by)\s+)?{axis}\b", question)
+                    or re.search(rf"(?i)\b{axis}\s+(?:per|for|per ogni|per ciascun[oa]?|for each)\s+{labels}\b", question)):
+                orders.add(orientation)
+    return orders.pop() if len(orders) == 1 else ""
+
+
 def selected(raw, projection, sources):
     """Model output can select an orientation but cannot contribute any cell text."""
     try:
@@ -170,5 +187,7 @@ def selected(raw, projection, sources):
         return ""
     if not isinstance(choice, dict) or set(choice) != {"vista"}:
         return ""
-    report = projection.render(choice["vista"])
+    if choice["vista"] not in ("modelli", "misure"):
+        return ""
+    report = projection.render(_requested_rows(projection.question) or choice["vista"])
     return report if report and not review.report_checks(report, sources) else ""

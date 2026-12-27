@@ -356,6 +356,11 @@ function markdown(node,text,streaming=false){
   pre.replaceWith(box);box.append(head,pre);pre.tabIndex=0;
  }
  for(const table of clean.querySelectorAll('table')){
+  // Keep short alphanumeric identifiers legible without forcing prose to stay on one line.
+  for(const cell of table.querySelectorAll('th,td')){
+   const id=cell.textContent.trim();
+   if(/^(?=[A-Za-z0-9._-]{5,16}$)(?=.*[a-z])(?=.*[0-9])[a-z0-9][a-z0-9._-]+$/i.test(id))cell.dataset.shortId='';
+  }
   const wrap=el('div','tablewrap');wrap.tabIndex=0;table.replaceWith(wrap);wrap.append(table);
  }
  for(const item of clean.querySelectorAll('[class]:not(div):not(button)'))item.removeAttribute('class');

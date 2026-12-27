@@ -81,6 +81,43 @@ class WorkspaceTest(unittest.IsolatedAsyncioTestCase):
     def actions(self, events):
         return [event["action"] for event in events if event.get("kind") == "workspace"]
 
+    async def test_inline_table_and_code_stay_in_chat(self):
+        path = await self.new()
+        self.answers.append("| Mese | Visite |\n|---|---|\n| Gennaio | 10 |\n\n~~~python\nprint(10+20+12)\n~~~")
+        events = await self.turn(path, "Crea una tabella Markdown a due colonne Mese e Visite con Gennaio 10, "
+                                 "Febbraio 20, Marzo 12. Dopo la tabella aggiungi un blocco di codice python "
+                                 "che esegue print(10+20+12).")
+        self.assertEqual(self.actions(events), [])
+        self.vm.assert_not_awaited()
+        self.assertEqual(len(self.model), 1)
+        self.assertIn("print(10+20+12)", (await self.api(path)).json()["messages"][-1]["content"])
+
+    def test_inline_format_is_not_a_file_or_an_execution_request(self):
+        from studio_workspace import _direct, _format_scope
+        for request in ("Crea una tabella in Markdown e aggiungi un esempio di codice.",
+                        "Genera una sezione in formato Markdown con un titolo.",
+                        "Restituisci solo JSON e aggiungi un campo data.",
+                        "Create a Markdown table. Add a Python code block.",
+                        "Fammi un esempio di HTML in chat con un blocco di codice."):
+            self.assertFalse(_direct(request), request)
+            self.assertFalse(_format_scope(request, False)[0], request)
+        for request in ("Crea un file Markdown con una tabella.",
+                        "Genera una tabella Markdown scaricabile.",
+                        "Crea una tabella Markdown e un PDF.",
+                        "Salva la tabella Markdown in note.md",
+                        "Write a Markdown table and save this file as table.md.",
+                        "Esegui il codice Python e mostra una tabella Markdown.",
+                        "/lab Restituisci solo JSON"):
+            self.assertTrue(_direct(request), request)
+        self.assertTrue(_format_scope("Analizza il CSV e mostra una tabella Markdown.", False)[0])
+
+    async def test_inline_execution_may_return_stdout_without_a_file(self):
+        self.answers.append("print(35)")
+        self.vm.return_value = result(log="35")
+        events = await self.turn(await self.new(), "Esegui il codice Python e crea una tabella Markdown in chat.")
+        self.assertEqual(self.actions(events), ["start", "run", "finish"])
+        self.vm.assert_awaited_once()
+
     async def test_lab_executes_program_and_shows_stdout(self):
         path = await self.new()
         self.answers.append("```python\nprint(19 * 23)\n```")
@@ -434,6 +471,41 @@ class WorkspaceTest(unittest.IsolatedAsyncioTestCase):
         self.vm.assert_awaited_once()
         self.download.assert_not_awaited()
         self.search.assert_not_awaited()
+
+    async def test_public_page_with_named_output_needs_no_previous_file(self):
+        path = await self.new()
+        self.answers.extend(("print('old')", "import strata\nstrata.fetch(1)", "import strata\nstrata.fetch(1)"))
+        self.vm.return_value = result(("page.csv", b"private\n"))
+        await self.turn(path, "Crea un CSV di esempio page.csv")
+        public = b"<title>Public</title>"
+        self.download.side_effect = None
+        self.download.return_value = public
+
+        async def run(request, fetch):
+            self.assertEqual(request["files"], [])
+            self.assertEqual(request["sources"], ["https://example.org/"])
+            self.assertEqual(base64.b64decode((await fetch({"index": 1}))["data"]), public)
+            return result(("page.csv", b"title\nPublic\n"))
+
+        self.vm.side_effect = run
+        for chat in (await self.new(), path):
+            events = await self.turn(chat, "/lab Leggi https://example.org/ ed estrai il titolo HTML e il testo. "
+                                     "Salvali nel file page.csv con le intestazioni.", web="1")
+            self.assertEqual(self.actions(events), ["start", "run", "fetch", "finish"])
+        self.assertEqual(self.download.await_count, 2)
+        self.search.assert_not_awaited()
+
+    def test_artifact_destinations_do_not_override_inputs(self):
+        from studio_workspace import _format_scope, _input_prose
+        for request in ("Estrai i dati da https://example.org/ e salvali in un file risultati.xlsx",
+                        "Analyze https://example.org/ and save the results as report.csv",
+                        'Leggi https://example.org/ e scrivi i dati nel file "prova.csv"'):
+            self.assertFalse(_format_scope(request, False)[0], request)
+        for request in ("Analizza l’allegato usando https://example.org/ e salva i dati in nuovo.csv",
+                        "Confronta il file precedente con https://example.org/ e salva come confronto.csv",
+                        "Estrai dal PDF i dati, usa anche https://example.org/ e salvali nel file riepilogo.csv"):
+            self.assertTrue(_format_scope(request, False)[0], request)
+        self.assertEqual(_input_prose("Leggi fonte.csv e salva come destinazione.csv").strip(), "Leggi fonte.csv e")
 
     async def test_explicit_public_url_can_be_fetched_without_exposing_attachment(self):
         path = await self.new()

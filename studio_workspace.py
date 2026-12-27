@@ -136,10 +136,34 @@ Una correzione riparte da zero con gli stessi input. Se necessario puoi fare pri
 o un piccolo campione; al tentativo successivo produci la consegna richiesta."""
 
 
+# Text formats can describe how to present an answer, even when the prompt
+# also says "create" or "add". Keep that separate from handling a real file.
+_INLINE = re.compile(
+    r"(?i)\b(?:qui in chat|in chat|in linea|inline|in (?:the )?chat|"
+    r"bloc(?:co|chi)(?: di)? (?:codice|python|html|json|markdown|csv)|code blocks?|"
+    r"tabell\w* (?:in (?:formato )?)?markdown|markdown tables?|"
+    r"(?:come|in|formato|as) markdown|(?:rispondi|restituisci|reply|return|output)"
+    r"(?:\s+(?:solo|only|in|as|formato|con|un|una)){0,4}\s+(?:json|csv|html|xml)|"
+    r"(?:esempio|example|snippet)(?: di| of)? (?:codice|code|json|csv|html|python))\b")
+_ATTACH = re.compile(
+    r"(?i)\b(?:scaricabil\w*|da scaricare|download\w*|allega\w*|esporta\w*|salva\w*|"
+    r"save|export|attach\w*|file|workbook|spreadsheet|document[oi]|presentazion[ei])\b")
+
+
+def _inline_output(text):
+    prose = _URL.sub(" ", text)
+    if not _INLINE.search(prose) or _ATTACH.search(prose) or _EXTENSION.search(prose):
+        return False
+    return all(m[0].lower() in {"markdown", "json", "jsonl", "csv", "tsv", "txt", "html", "svg"}
+               for m in _DELIVERABLE.finditer(prose))
+
+
 def _direct(text):
     if _FORCE.search(text):
         return True
     if _NO_FILE.search(text):
+        return False
+    if _inline_output(text) and not _EXECUTE.search(text):
         return False
     return bool(_EXECUTE.search(text) or
                 (_DELIVERABLE.search(text) and (_CREATE.search(text)
@@ -162,8 +186,23 @@ def _instruction(text):
     return (request, answer.strip()) if marker else (text, "")
 
 
+_DESTINATION = re.compile(
+    r"(?i)\b(?:salv(?:a|alo|ala|ali|ale|are|ami|ameli)|esporta\w*|scrivi\w*|save|export|write)"
+    r"(?:\s+(?:il|i|la|le|lo|un|una|the|a|an|quest[oi]|it|them|dati|data|risultat[oi]|results?|"
+    r"output|contenuto|come|in|nel|nella|as|to|into|new|nuov[oa]|file|documento|formato)){0,9}"
+    r"\s+['\"“]?(?:[\w().-]+(?:[ ]+[\w().-]+){0,4}\.(?:"
+    + "|".join(sorted(artifacts._EXTENSIONS)) + r")|" + _FORMAT + r")\b['\"”]?")
+
+
+def _input_prose(text):
+    # A destination such as "save as X.csv" is not a request for the previous
+    # X.csv. Do not lose genuine inputs in the first part of the sentence.
+    return _DESTINATION.sub(" ", _URL.sub(" ", text))
+
+
 def _format_scope(text, names, *, implicit=True):
-    source = _OUTPUT.sub(" ", _URL.sub(" ", text))
+    inputs = _input_prose(text)
+    source = _OUTPUT.sub(" ", inputs)
     formats = set()
     for pattern, extensions in _FORMAT_HINTS:
         matches = pattern.findall(source)
@@ -171,10 +210,17 @@ def _format_scope(text, names, *, implicit=True):
             formats.update(extensions or (match.lower() for match in matches))
     structures = {ext for pattern, extensions in _STRUCTURES if pattern.search(source) for ext in extensions}
     table = _CHAT_TABLE.search(text)
+    if not names and _inline_output(text) and not _EXPLICIT_INPUT.search(text):
+        return False, formats
     if table and not (names or _EXTENSION.search(source) or _TABLE_FILE_TASK.search(source)):
         return False, formats or structures
     # "Create a workbook. Add a chart." describes a new output. The later edit
     # verb must not make a previous file mandatory or silently reuse old data.
+    if (_URL.search(text) and _CREATE.search(text)
+            and not (names or _EXTENSION.search(inputs) or _EXPLICIT_INPUT.search(inputs)
+                     or _FILE.search(inputs) or _PREVIOUS.search(inputs) or _LATEST.search(inputs)
+                     or _TABLE_FILE_TASK.search(inputs))):
+        return False, formats
     creation = _MAKE_NEW.search(text)
     first_change = _FOLLOW.search(text)
     if (creation and (not first_change or creation.start() < first_change.start())
@@ -197,7 +243,7 @@ async def _choose(job, text, requested):
         return False
     if requested:
         return True
-    if _CHAT_TABLE.search(text):
+    if _CHAT_TABLE.search(text) or _inline_output(text):
         return False
     # The model decides ambiguous data/analysis tasks privately. No extra inference on greetings or Q&A.
     if not (_ANALYSIS.search(text) and (job.files or len(text) > 80)
@@ -286,7 +332,7 @@ def _file_selection(text, existing, uploads, aliases, requested, formats, batche
         else:
             possible[_fold(name)] = row
     answer_matches = _name_matches(answer, possible)
-    named = answer_matches or _name_matches(_URL.sub(" ", request), possible)
+    named = answer_matches or _name_matches(_input_prose(request), possible)
     earlier = _compatible(existing, formats)
     if named:
         found = [possible[name] for name in named]
@@ -505,7 +551,7 @@ async def maybe_run(job):
         existing = await asyncio.to_thread(artifacts.list_files, job.db, job.key)
     private_names = {_fold(row["name"]) for row in existing}
     private_names.update(_fold(upload.filename.strip()) for upload in job.files)
-    named = _name_matches(prose, private_names)
+    named = _name_matches(_input_prose(text), private_names)
     job.workspace_private = bool(named or _EXTENSION.search(prose)
                                  or any(_name_matches(query, private_names) for query in url_queries))
     if not explicit and not job.reply.get("workspace"):
@@ -569,7 +615,8 @@ async def maybe_run(job):
 
     encoded = [{"name": name, "data": base64.b64encode(data).decode("ascii")} for name, data in files]
     needs_file = bool((files and requested and _FOLLOW.search(request))
-                      or (_DELIVERABLE.search(text) and (_CREATE.search(text) or _FOLLOW.search(text)))
+                      or (not _inline_output(text) and _DELIVERABLE.search(text)
+                          and (_CREATE.search(text) or _FOLLOW.search(text)))
                       or re.search(r"(?i)\b(?:da scaricare|scaricabile|come allegato|crea un file|esporta\w*|downloadable)\b", text))
     correction = ""
     for attempt in range(MAX_TRIES.get(job.effort, 3)):

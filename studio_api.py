@@ -889,7 +889,7 @@ class Job:
                 logging.getLogger("strata-chat").info("Interactive rendering skipped")
 
     async def prepare_sources(self, deep):
-        import studio_tools, studio_research, studio_agent
+        import studio_tools, studio_research, studio_agent, studio_registry
         agent = studio_agent.Agent(self.plan, self.emit) if not self.files else None
         try:
             product = bool(studio_research._product_codes(self.text))
@@ -923,7 +923,12 @@ class Job:
                     self.parts.append(evidence)
                     extra = None
                     budget = studio_budget.current()
-                    if deep and (not budget or budget.remaining("searches") and budget.seconds_left > 2):
+                    # The general product supplement opens manufacturer pages.
+                    # If the user limited the evidence to the registry, the
+                    # checked sheets from discovery are already the full scope.
+                    policy = studio_registry.scope(self.text) if product else ""
+                    restricted = policy == "registry" or (policy and not studio_research._brand(self.text))
+                    if deep and not restricted and (not budget or budget.remaining("searches") and budget.seconds_left > 2):
                         # Run the full research pipeline only after checking product identity.
                         first = [e for e in self.reply["events"] if e["kind"] == "result" and e.get("url")]
                         async def supplement(event):

@@ -34,7 +34,7 @@ The reader validates public destinations and bounded responses, extracts HTML an
 
 ### Product sources
 
-When a comparison requests manufacturers or official sources, the known brand registry limits which publishers can contribute evidence. A regional site with an unconfirmed affiliation and a distributor PDF can help discovery without qualifying as primary evidence. An explicit site constraint still applies. Unknown brands need independent confirmation and may require a clarification.
+When a comparison requests manufacturers or official sources, the known brand registry limits which publishers can contribute evidence. A regional site with an unconfirmed affiliation and a distributor PDF can help discovery without qualifying as primary evidence. An explicit site constraint still applies. Unknown brands need independent confirmation. An explicit manufacturer-only request can trigger a request for the official domain. When a user asks for EU registry evidence only, the product flow ends on the verified sheets without adding a general manufacturer search.
 
 For European energy labels, ChatNess tries an international SearXNG query and, when needed, the Covala directory as a discovery lead. Only the public model identifier is used in those lookups. A label number is a lead. The reader obtains the product group from the official EPREL QR response when necessary, constructs a new URL on the registry's fixed HTTPS host and opens the product sheet. It checks the exact model and known brand against the PDF before citing that sheet. The QR step does not follow arbitrary redirects. Lookups and reads share the same turn budget. This integration uses public web documents and requires no API key. It does not call the restricted public database API.
 

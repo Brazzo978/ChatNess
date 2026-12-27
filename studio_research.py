@@ -1463,6 +1463,12 @@ def _corroborated(rows, code, owners):
     matched = [r for r in rows if _matching(r, code, owners)]
     if owners[code]:
         return bool(matched)
+    # The registry binds an exact model to its supplier. Require the opened,
+    # checked fiche rather than counting a generic result on the registry host.
+    import studio_catalog
+    if any(r.get("verifica_documento") == "".join(code) and r.get("passaggi")
+           and studio_catalog._registry(r) for r in matched):
+        return True
     # Don't count clones, distinct subdomains or two pages on the same host.
     pairs = [(_publisher(r), " ".join((r.get("estratto") or r.get("passaggi") or "").casefold().split()))
              for r in matched]
@@ -1945,7 +1951,7 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
         # boilerplate and an unrelated company's matching SKU are insufficient.
         import studio_catalog
         import studio_registry
-        policy = studio_registry.scope(text) if any(owners.values()) else ""
+        policy = studio_registry.scope(text)
 
         def eligible(row):
             if allowed and not any(_on_site(row, host) for host in allowed):
@@ -1954,13 +1960,20 @@ async def quick_search(text, emit, plan, *, force=False, prior="", review=None, 
                 return True
             if policy != "manufacturer" and studio_catalog._registry(row):
                 return bool(row.get("passaggi") and row.get("verifica_documento"))
-            return policy != "registry" and any(_is_brand(row, brand) for brand in owners.values() if brand)
+            if policy == "registry":
+                return False
+            if allowed and not any(owners.values()):
+                return True  # Explicit domain supplied by the user, already filtered above.
+            return any(_is_brand(row, brand) for brand in owners.values() if brand)
 
         def matches(row, c):
             return eligible(row) and _matching(row, c, owners)
         if multi or policy in ("registry", "combined") or studio_catalog._ENERGY.search(text):
             await studio_catalog.documents(rows, batches, text, codes, owners, allowed, queries, emit)
         rows = [r for r in rows if eligible(r)]
+        if policy and not any(owners.values()) and not rows and not allowed:
+            return None, "Non ho potuto verificare il dominio ufficiale per questa sigla.", _ask(
+                "Puoi indicarmi il sito del produttore o il link alla scheda ufficiale?")
         missing = [c for c in codes if not _corroborated(rows, c, owners)]
         if missing:
             brand = owners[missing[0]]

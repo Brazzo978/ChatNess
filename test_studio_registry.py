@@ -1,6 +1,7 @@
 """Registry hints are routing data, not evidence. These tests run without the network."""
 import unittest
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 import studio_budget
 import studio_catalog as docs
@@ -96,6 +97,45 @@ class PublicRegistry(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(budget.used["reads"])
             get.assert_not_awaited()
             read.assert_not_awaited()
+
+    async def test_registry_only_deep_turn_does_not_append_manufacturer_sources(self):
+        import studio_api
+        import studio_tools
+        for request, supplement in (("usa solo EPREL",False),
+                                    ("usa le fonti del produttore o le schede prodotto europee",True)):
+            job = SimpleNamespace(
+                text="Confronta Sony AB835Q e CD555H, "+request, parts=[], profile={}, files=[],
+                db=SimpleNamespace(last_topic=Mock(return_value=""), progress=Mock(return_value=False)),
+                plan=AsyncMock(),emit=AsyncMock(),reply={"events":[], "auto_web":True,"web":True},
+                key=(1,"fake-chat"), token="fake-lease")
+            with patch.object(studio_tools,"capabilities",return_value={"web":True}), \
+                    patch.object(web, "quick_search", AsyncMock(return_value=({"text":"primary"}, "", None))), \
+                    patch.object(web, "research", AsyncMock(return_value={"text":'extra\n{"fonti":[]}'})) as extra:
+                await studio_api.Job.prepare_sources(job,True)
+                self.assertEqual(extra.await_count,int(supplement),request)
+                self.assertEqual(len(job.parts),1+int(supplement))
+
+    async def test_unrecognized_supplier_cannot_turn_stores_into_official_sources(self):
+        async def lookup(query):
+            return [dict(item(f"https://{host}/AB835Q","Maker AB835Q"),estratto="25W da "+host)
+                    for host in ("resale.com","shop.net")]
+        with patch.object(web, "_lookup", side_effect=lookup), \
+                patch.object(web,"_publisher",side_effect=lambda r:r["url"].split("/")[2]), \
+                patch.object(web,"_read_page",AsyncMock(return_value="Maker AB835Q 25 W")):
+            proof,notice,form = await web.quick_search("Quanto consuma Maker AB835Q? Usa solo fonti ufficiali del produttore.",
+                                                      AsyncMock(),AsyncMock(return_value="{}"),force=True)
+        self.assertIsNone(proof)
+        self.assertTrue(notice)
+        self.assertTrue(form)
+
+    def test_exact_verified_registry_sheet_can_identify_a_model_without_a_known_domain(self):
+        code = ("AB","835Q")
+        row = registry.sheet("lighting", "843902")
+        row.update(titolo="EPREL · AB835Q",verifica_documento="AB835Q",passaggi="PDF · Maker AB835Q")
+        self.assertTrue(web._corroborated([row],code,{code:""}))
+        for bad in (dict(row,url="https://retailer.example/fiches/lighting/Fiche_843902_IT.pdf"),
+                    dict(row,passaggi=""), dict(row,verifica_documento="AB835Q/C")):
+            self.assertFalse(web._corroborated([bad],code,{code:""}))
 
     async def test_language_routing_is_narrow(self):
         with patch.object(web,"_batch",AsyncMock(return_value=[])) as search:

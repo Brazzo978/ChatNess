@@ -1,0 +1,48 @@
+# Generate a fresh secret with python -c "import secrets; print(secrets.token_hex(32))".
+# Use search/configure_indices.py to add opt-in providers, then install the output privately.
+use_default_settings:
+  engines:
+    keep_only: [bing, duckduckgo, brave, yahoo, mwmbl, nasa science, esa kids]
+server:
+  bind_address: "127.0.0.1"
+  port: 8888
+  secret_key: "REPLACE_WITH_RANDOM_LOCAL_VALUE"
+  public_instance: false
+  limiter: false
+  image_proxy: false
+search:
+  formats: [json]
+outgoing:
+  request_timeout: 4.0
+engines:
+  - {name: bing, disabled: false}
+  - {name: duckduckgo, disabled: false}
+  - {name: brave, disabled: false}
+  - {name: yahoo, disabled: false, weight: 1.45}
+  - {name: mwmbl, disabled: false, weight: 0.85}
+  - name: nasa science
+    shortcut: snasa
+    engine: json_engine
+    categories: [science]
+    disabled: true
+    paging: false
+    timeout: 5
+    search_url: "https://science.nasa.gov/wp-json/wp/v2/search?search={query}&per_page=12&subtype=topic"
+    title_query: title
+    url_query: url
+    content_query: excerpt
+    title_html_to_text: true
+    about: {website: "https://science.nasa.gov/"}
+  - name: esa kids
+    shortcut: sesak
+    engine: json_engine
+    categories: [science]
+    disabled: true
+    paging: false
+    timeout: 5
+    search_url: "https://kids.esa.int/wp-json/wp/v2/search?search={query}&per_page=12"
+    title_query: title
+    url_query: url
+    content_query: excerpt
+    title_html_to_text: true
+    about: {website: "https://kids.esa.int/"}

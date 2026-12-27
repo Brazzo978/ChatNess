@@ -1,0 +1,13 @@
+[Unit]
+Description=Local chat workspace request socket
+
+[Socket]
+ListenStream=/run/strata-workspace.sock
+SocketUser=root
+SocketGroup=strata-chat-history
+SocketMode=0660
+RemoveOnStop=yes
+Backlog=12
+
+[Install]
+WantedBy=sockets.target

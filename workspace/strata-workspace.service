@@ -1,0 +1,34 @@
+[Unit]
+Description=Disposable chat workspace VM supervisor
+Requires=strata-workspace.socket
+After=strata-workspace.socket
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -IB /opt/strata-workspace/runner.py
+User=strata-workspace
+Group=strata-workspace
+SupplementaryGroups=kvm
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateNetwork=yes
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+RestrictRealtime=yes
+DevicePolicy=closed
+DeviceAllow=/dev/kvm rw
+LimitCORE=0
+MemoryMax=5G
+MemorySwapMax=0
+CPUQuota=400%
+TasksMax=128
+TimeoutStopSec=10
+KillMode=control-group
+Restart=on-failure
+RestartSec=2

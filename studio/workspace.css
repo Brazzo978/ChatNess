@@ -1,0 +1,57 @@
+.ws-log{margin:4px 0 12px;color:var(--weak);font-size:13px}
+.ws-log summary{display:flex;align-items:center;width:fit-content;max-width:100%;gap:7px;min-height:32px;border-radius:6px;list-style:none;font-weight:550;overflow-wrap:anywhere}
+.ws-log summary::-webkit-details-marker{display:none}
+.ws-log summary:hover{color:var(--text)}
+.ws-log summary svg:first-child{color:var(--tint);width:17px}
+.ws-log summary svg:last-child{width:15px}
+.ws-log[open] summary svg:last-child{transform:rotate(180deg)}
+.ws-log ol{margin:5px 0 10px 8px;padding:0 0 0 26px;border-left:1px solid var(--border);line-height:1.75;overflow-wrap:anywhere}
+.ws-log li::marker{color:var(--muted);font-variant-numeric:tabular-nums}
+.ws-files,.ws-list{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ws-files{max-width:490px;margin:14px 0 6px}
+.ws-card{display:flex;align-items:center;gap:12px;padding:11px 12px 11px 14px;border:1px solid var(--border);background:var(--panel);border-radius:14px;min-width:0}
+.ws-glyph,.ws-download{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:11px}
+.ws-glyph{color:var(--accent);background:var(--selected)}
+.ws-glyph svg{width:21px;height:21px}
+.ws-info{flex:1;min-width:0;display:grid;gap:2px;line-height:1.4}
+.ws-name{font-size:14px;font-weight:610;overflow-wrap:anywhere}
+.ws-meta{font-size:12.5px;color:var(--weak);font-variant-numeric:tabular-nums}
+.ws-download{color:var(--text);border:1px solid var(--border)}
+.ws-download:hover{background:var(--selected);color:var(--accent)}
+.ws-unavailable .ws-glyph{color:var(--muted);background:var(--hover)}
+.ws-unavailable .ws-meta{color:var(--muted)}
+.ws-dialog{width:min(490px,calc(100vw - 24px));max-width:none;max-height:calc(100dvh - 28px);padding:22px 24px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:21px;box-shadow:var(--shadow);overflow:auto;font-size:14px}
+.ws-dialog::backdrop{background:#080b0a85;backdrop-filter:blur(3px)}
+.ws-header,.ws-footer,.ws-feedback{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ws-header h2{font-size:21px;letter-spacing:-.6px;font-weight:670}
+.ws-header .icon{margin-right:-5px}
+.ws-intro{margin:6px 0 18px;color:var(--weak);line-height:1.55}
+.ws-feedback:not(:empty){padding:14px;border-radius:12px;background:var(--bg);color:var(--weak);flex-wrap:wrap}
+.ws-feedback:not(:empty)+.ws-list:not(:empty){margin-top:12px}
+.ws-list .ws-card{background:var(--bg)}
+.ws-footer{margin-top:20px;flex-wrap:wrap}
+.ws-footer button,.ws-retry{min-height:42px;padding:10px 14px;font-size:14px;font-weight:600;justify-content:center;gap:8px}
+.ws-footer button svg,.ws-retry svg{width:17px;height:17px}
+.ws-footer .ws-create{margin-left:auto;background:var(--accent);color:var(--contrast)}
+.ws-footer .ws-create:hover:enabled{background:color-mix(in srgb,var(--accent) 90%,var(--contrast));color:var(--contrast)}
+.ws-clear{color:var(--weak)}
+.ws-remove,.ws-clear:hover:enabled,.ws-remove:hover:enabled{color:var(--error);background:color-mix(in srgb,var(--error) 10%,transparent)}
+.ws-remove:hover:enabled{background:color-mix(in srgb,var(--error) 18%,transparent)}
+.ws-footer button:disabled{opacity:.55}
+.ws-retry{color:var(--link)}
+@media(max-width:480px){
+ .ws-dialog{padding:16px}
+ .ws-card{padding:10px;gap:9px}
+ .ws-glyph{width:34px;height:38px}
+ .ws-download,.ws-header .icon{width:44px;height:44px}
+ .ws-footer button{min-height:44px;padding:10px 11px}
+ .ws-log summary{min-height:40px}
+}
+@media(max-width:350px){.ws-footer button{flex:1 1 100%}.ws-glyph{display:none}}
+.ws-reuse{padding:0 10px;justify-content:center;min-height:40px;color:var(--link);font-size:13px;font-weight:600}
+#efforts.ws-budgets{width:min(316px,calc(100vw - 24px))}
+#efforts .ws-effort-note{padding:0 10px 6px;font-size:12px;color:var(--weak)}
+#efforts.ws-budgets small{display:block;color:var(--weak);font-size:12px;line-height:1.45;font-weight:450;margin-top:3px}
+#efforts.ws-budgets button{align-items:flex-start}
+#efforts.ws-budgets button svg{margin-top:1px}
+@media(max-width:480px){.ws-reuse{min-height:44px}.ws-dialog .ws-glyph{display:none}}

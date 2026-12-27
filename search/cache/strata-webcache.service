@@ -1,0 +1,29 @@
+[Unit]
+Description=Strata public web reader cache
+
+[Service]
+Type=simple
+User=strata-webcache
+Group=strata-chat-history
+RuntimeDirectory=strata-webcache
+RuntimeDirectoryMode=0750
+WorkingDirectory=/run/strata-webcache
+ExecStart=/usr/bin/valkey-server /etc/strata-webcache/valkey.conf
+Restart=on-failure
+RestartSec=2s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ReadWritePaths=/run/strata-webcache
+CapabilityBoundingSet=
+MemoryMax=196M
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

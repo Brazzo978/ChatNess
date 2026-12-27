@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="it" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark light">
+  <meta name="referrer" content="no-referrer">
+  <title>ChatNess</title>
+  <link rel="icon" href="/chat/logo.svg" type="image/svg+xml">
+  <link rel="preload" href="/chat/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/chat/app.css">
+  <link rel="stylesheet" href="/chat/rich-katex.css">
+  <link rel="stylesheet" href="/chat/richtext.css">
+  <link rel="stylesheet" href="/chat/charts.css">
+  <link rel="stylesheet" href="/chat/sources.css">
+  <link rel="stylesheet" href="/chat/composer.css">
+  <link rel="stylesheet" href="/chat/canvas.css">
+  <link rel="stylesheet" href="/chat/lab.css">
+  <link rel="stylesheet" href="/chat/workspace.css">
+  <link rel="stylesheet" href="/chat/interactive.css">
+  <link rel="stylesheet" href="/chat/personal.css">
+  <link rel="stylesheet" href="/chat/video.css">
+  <link rel="stylesheet" href="/chat/report.css">
+  <script defer src="/chat/marked.js"></script>
+  <script defer src="/chat/purify.js"></script>
+  <script defer src="/chat/rich-katex.js"></script>
+  <script defer src="/chat/rich-highlight.js"></script>
+  <script defer src="/chat/richtext.js"></script>
+  <script defer src="/chat/charts.js"></script>
+  <script defer src="/chat/sources.js"></script>
+  <script defer src="/chat/composer.js"></script>
+  <script defer src="/chat/canvas.js"></script>
+  <script defer src="/chat/lab.js"></script>
+  <script defer src="/chat/workspace.js"></script>
+  <script defer src="/chat/interactive.js"></script>
+  <script defer src="/chat/personal.js"></script>
+  <script defer src="/chat/video.js"></script>
+  <script defer src="/chat/remend.js"></script>
+  <script defer src="/chat/reading.js"></script>
+  <script defer src="/chat/report.js"></script>
+  <script defer src="/chat/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#prompt">Vai al messaggio</a>
+  <div id="app">
+    <button id="shade" hidden tabindex="-1" aria-label="Chiudi cronologia"></button>
+    <aside id="sidebar" aria-label="Conversazioni">
+      <div class="brandrow">
+        <a class="brand" href="/chat/" aria-label="ChatNess, pagina iniziale"><img width="31" height="31" src="/chat/logo.svg" alt="">Chat<span>Ness</span></a>
+        <button class="icon" id="closeNav" data-icon="panel" aria-label="Chiudi barra laterale" title="Chiudi barra laterale"></button>
+      </div>
+      <button id="newChat" class="navbutton" aria-keyshortcuts="Control+Shift+O Meta+Shift+O"><i data-icon="squarePen"></i>Nuova chat<span class="keyhint" aria-hidden="true">Ctrl ⇧ O</span></button>
+      <label id="searchBox" class="navbutton"><i data-icon="search"></i><input id="search" aria-label="Cerca nei titoli, nei messaggi e nei documenti" placeholder="Cerca nelle chat" type="search" maxlength="120" autocomplete="off" aria-keyshortcuts="Control+K Meta+K"><span class="keyhint" aria-hidden="true">Ctrl K</span></label>
+      <nav id="history" aria-label="Cronologia delle chat"></nav>
+      <footer>
+        <button id="personalMenu" class="routerlink" aria-haspopup="dialog" hidden><i data-icon="settings"></i>Preferenze e attività</button>
+        <a class="routerlink" href="/router-home"><i data-icon="grid"></i>Strata Router<i data-icon="external"></i></a>
+        <div class="profile"><span id="avatar" aria-hidden="true"></span><div><b id="name">Account</b><small id="role">Strata</small></div><button id="shortcuts" class="icon" data-icon="keyboard" aria-label="Scorciatoie da tastiera" title="Scorciatoie da tastiera"></button></div>
+      </footer>
+    </aside>
+    <main id="main" class="start">
+      <header>
+        <button id="drawerToggle" class="icon" aria-label="Apri barra laterale" aria-controls="sidebar" data-icon="panel" title="Apri barra laterale"></button>
+        <button id="model" aria-expanded="false" aria-controls="modelPanel"><span id="stateDot"></span><span id="modelName">Connessione…</span><i data-icon="down"></i></button>
+        <span id="preview" hidden>Anteprima</span>
+        <div class="spacer"></div>
+        <button class="icon" id="personalDue" aria-label="Attività in scadenza" title="Attività in scadenza" data-icon="bell" hidden><span data-due-count></span></button>
+        <button class="icon" id="openCanvas" data-icon="file" aria-label="Area di scrittura" title="Area di scrittura"></button>
+        <button class="icon" id="theme" data-icon="sun" aria-label="Attiva tema chiaro" title="Attiva tema chiaro"></button>
+        <button class="icon" id="quickNew" data-icon="squarePen" aria-label="Nuova chat" title="Nuova chat"></button>
+        <button class="icon" id="chatMenu" data-icon="more" aria-label="Opzioni della chat" title="Opzioni della chat" aria-expanded="false" aria-controls="options" hidden></button>
+      </header>
+      <div id="notice" role="status" hidden><i data-icon="alert"></i><span id="noticeText"></span><button id="refresh" data-icon="refresh" class="icon" aria-label="Aggiorna stato" title="Aggiorna stato"></button></div>
+      <div id="work">
+        <div id="reader" tabindex="0" aria-label="Messaggi della chat" role="region" hidden>
+          <div id="thread"></div>
+        </div>
+        <div id="welcome">
+          <canvas width="1120" height="258" id="landscape" aria-hidden="true"></canvas>
+          <h1>Da dove iniziamo?</h1>
+          <button id="resumeDocument" hidden><i data-icon="file"></i>Apri documento</button>
+        </div>
+        <div id="dock">
+          <button id="bottom" class="icon" hidden data-icon="arrowDown" aria-label="Vai alla fine" title="Vai alla fine"></button>
+          <div id="failure" hidden role="alert"><div id="failureText"></div><button id="dismiss" class="icon" aria-label="Chiudi avviso" data-icon="close"></button></div>
+          <form id="composer" autocomplete="off">
+            <div id="editing" hidden><i data-icon="squarePen"></i><span id="editText">Modifica dell’ultimo messaggio</span><button id="cancelEdit" type="button">Annulla</button></div>
+            <div id="filesList"></div>
+            <textarea id="prompt" placeholder="Scrivi un messaggio…" maxlength="32000" rows="1" aria-label="Messaggio" aria-describedby="hint" disabled></textarea>
+            <div id="toolbar">
+              <input id="files" type="file" multiple hidden>
+              <button type="button" class="icon" id="attach" data-icon="clip" aria-controls="attachments" aria-expanded="false" aria-label="Allega file" title="Allega file" hidden></button>
+              <button type="button" id="effort" class="tool" aria-expanded="false" aria-controls="efforts" hidden><i data-icon="brain"></i><span id="effortLabel">Medio</span><i data-icon="down"></i></button>
+              <span class="spacer"></span><small id="remaining" hidden></small>
+              <button type="submit" class="icon action" id="send" data-icon="arrowUp" title="Invia messaggio" aria-label="Invia messaggio" disabled></button>
+              <button type="button" class="icon action" id="stop" data-icon="stop" title="Interrompi risposta" aria-label="Interrompi risposta" hidden></button>
+            </div>
+          </form>
+          <div id="suggestions" aria-label="Spunti per iniziare">
+            <button data-example="Aiutami a scrivere un testo per "><i data-icon="feather"></i>Scrivi</button>
+            <button data-example="Spiegami con un esempio pratico "><i data-icon="bulb"></i>Spiega</button>
+            <button data-example="Scrivi una funzione che "><i data-icon="code"></i>Programma</button>
+            <button data-example="Confronta pro e contro di "><i data-icon="chart"></i>Confronta</button>
+          </div>
+          <p id="hint">Invio per inviare <span>·</span> Maiusc + Invio per andare a capo</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <section class="popup" id="modelPanel" aria-label="Stato del modello" hidden>
+    <h2 id="modelTitle"></h2><p id="modelDetail"></p><div id="capacity"></div>
+    <p id="searchInfo" hidden>Strata verifica le informazioni sul web. Le parole chiave possono raggiungere motori esterni. Gli allegati sono esclusi. Scrivi «senza web» per una risposta locale.</p>
+    <button id="refreshModel"><i data-icon="refresh"></i>Aggiorna stato</button>
+  </section>
+  <section class="popup" id="options" aria-label="Opzioni della chat" hidden>
+    <button id="pin"><i data-icon="pin"></i><span id="pinLabel">Metti in evidenza</span></button>
+    <button id="rename"><i data-icon="squarePen"></i>Rinomina</button>
+    <button id="export"><i data-icon="download"></i>Esporta Markdown</button>
+    <button id="delete" class="danger"><i data-icon="trash"></i>Elimina</button>
+  </section>
+  <section class="popup" id="efforts" aria-label="Livelli di ragionamento" hidden></section>
+  <section class="popup" id="attachments" aria-label="Allega file" hidden>
+    <h2>Allega file</h2><p id="limits"></p><p id="formats"></p>
+    <button id="pickFiles"><i data-icon="upload"></i>Seleziona file</button>
+    <button id="openWorkspace" class="pc-action" aria-haspopup="dialog" hidden><i data-icon="file"></i><span>File della chat<small>Crea, scarica o riutilizza un file</small></span></button>
+    <details><summary>Limiti di lettura</summary><p>Fino a 24.000 caratteri per documento e 60 pagine per PDF. Per Excel, fino a 5 fogli, 300 righe e 40 colonne.</p></details>
+  </section>
+  <dialog id="dialog" aria-labelledby="dialogTitle" aria-describedby="dialogText">
+    <form id="dialogForm">
+      <h2 id="dialogTitle"></h2><p id="dialogText"></p>
+      <div id="keys" hidden></div>
+      <input id="titleInput" aria-label="Titolo della chat" maxlength="120" autocomplete="off" hidden>
+      <div class="dialogActions"><button type="button" id="cancel">Annulla</button><button id="confirm">Conferma</button></div>
+    </form>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body></html>

@@ -1,0 +1,17 @@
+anyio
+cryptography
+defusedxml
+fastapi
+httpcore
+httpx
+openpyxl
+Pillow
+PyJWT
+pypdf
+python-docx
+python-multipart
+python-pptx
+starlette
+tzdata
+uvicorn
+websockets

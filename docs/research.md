@@ -1,0 +1,37 @@
+# Web research
+
+The ordinary chat planner favors web verification for questions involving facts, named products, current information, comparisons and software. Greetings, original writing, self-contained calculations and transformations of user-provided material can stay local. An explicit request to skip the web takes precedence. The Deep Research button selects a longer investigation with planning and report review.
+
+## Configure providers
+
+Use a private SearXNG installation with its JSON response format enabled. Start from the [sample](../search/defaults.example.yml) or a compatible configuration with a `keep_only` list. Generate the settings in a protected directory with a fresh server secret. Use a separate environment with PyYAML for the setup script.
+
+```sh
+umask 077
+python -m pip install PyYAML
+python search/configure_indices.py search/defaults.example.yml /tmp/chatness.new.yml --port 8888
+# Replace the placeholder secret privately before installing the settings.
+```
+
+Set `CHAT_SEARXNG_URL=http://127.0.0.1:8888/search` on the web gateway. Verify the configured engine list against the installed SearXNG version. Only a loopback HTTP endpoint with the `/search` path is accepted. An empty environment value disables lookup. The server sends public keywords to upstream search engines. Do not send private identifiers or file contents in search requests.
+
+The reference configuration enables five general engines and retains two optional science indexes. Ten further providers are queried on demand through the `images`, `news`, `papers`, `biomed`, `code` and `texts` collections. A provider may rate-limit requests, change its interface or return no hits. Scope restrictions take precedence. An image hit points to a source page and does not establish a license or attribution.
+
+## Effort and bounded decisions
+
+| UI level | Model value | Ordinary research | Deep Research | Searches | Reads | Tool decisions |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| None | none | 15 s | 28 s | 6 / 7 | 6 / 8 | 2 / 3 |
+| Low | low | 24 s | 42 s | 7 / 9 | 8 / 12 | 3 / 5 |
+| Medium | medium | 38 s | 65 s | 9 / 12 | 11 / 17 | 5 / 8 |
+| High | xhigh | 55 s | 95 s | 12 / 16 | 15 / 24 | 8 / 12 |
+
+Paired limits are ordinary / deep. Time covers research and its internal decisions. Queueing, answering, report verification and workspace execution can extend the overall latency. The agent can conclude earlier. Set `CHAT_EFFORT_PROFILES` only for model profiles that accept this mapping. The authoritative limits live in `studio_budget.py`.
+
+## Reading and verification
+
+The reader validates public destinations and bounded responses, extracts HTML and PDF text and can use Playwright inside a disposable guest. The browser supports a limited set of local page interactions and screenshots. It has no personal browser session. A denied page is reported as unavailable. A result snippet is weaker evidence than a passage retrieved from a page.
+
+The verifier checks citation identifiers, evidence at cell level and documented arithmetic conversions. It may omit unsupported claims. Review important conclusions against the linked passages. Search and verification cannot guarantee that every source is accurate or that every provider was reachable.
+
+[Valkey setup](../search/cache/README.md) documents the optional, short-lived shared cache for eligible public pages. The optional local relevance service in `search/rank.py` expects a separately verified multilingual E5 model, its manifest, PyTorch, Transformers and the configured Unix peer names. Set `CHAT_RANK_MODEL` and `CHAT_RANK_ALLOWED_USERS`. Review its hard-coded manifest check before changing the model. The lexical path remains usable without the service.

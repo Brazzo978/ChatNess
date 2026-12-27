@@ -1,0 +1,188 @@
+/* Strata Rich UI 1.0 · all dimensions respond to the message, not the viewport. */
+.si-root {
+  --si-0:var(--green); --si-1:#a4bcff; --si-2:#f3bd83; --si-3:#d4a9ff; --si-4:#65d9df; --si-5:#ff9fa4;
+  --si-field:color-mix(in srgb,var(--hover) 55%,var(--panel));
+  --si-rule:color-mix(in srgb,var(--border) 70%,var(--line));
+  display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin:15px 0 4px;
+  min-width:0; color:var(--text); font-size:14px; line-height:1.5; overflow-wrap:anywhere;
+  container-type:inline-size;
+}
+[data-theme=light] .si-root {
+  --si-1:#3962b6; --si-2:#ad541c; --si-3:#9354b1; --si-4:#087584; --si-5:#b43550;
+}
+.si-layout {
+  display:grid; gap:12px; min-width:0;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,max(232px,(100% - (var(--cols) - 1)*12px)/var(--cols))),1fr));
+}
+.si-layout>* { min-width:0 }
+.si-box {
+  container-type:inline-size; min-width:0; display:flex; flex-direction:column; gap:12px;
+  background:var(--panel); border:1px solid var(--si-rule); border-radius:17px;
+  padding:clamp(13px,3cqi,20px); font-variant-numeric:tabular-nums;
+}
+.si-box .si-box { border-radius:12px; box-shadow:none; padding:12px }
+.si-head,.si-pager,.si-top,.si-tabletools,.si-tabs,.si-legend,.si-read,.si-links,.si-files li {
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;
+}
+.si-head h3 { margin:0 auto 0 0; font-size:16px; font-weight:650; letter-spacing:-.02em; line-height:1.35; flex:1 1 98px }
+.si-head>.si-icon { margin-block:-4px }
+.si-root :is(.si-btn,.si-icon) {
+  font-size:13px; font-weight:550; color:var(--weak); min-height:32px; border-radius:8px;
+  padding:6px 10px; gap:7px; justify-content:center; max-width:100%;
+}
+.si-root .si-icon { min-width:32px; padding:5px }
+.si-root .si-icon svg,.si-root .si-btn svg { width:16px; height:16px }
+.si-box>.si-btn { align-self:flex-start; background:var(--selected); color:var(--accent); min-height:37px; padding-inline:13px }
+.si-box>.si-btn:hover:enabled { background:var(--accent); color:var(--contrast) }
+.si-root button:disabled:not([aria-pressed]) { opacity:.5 }
+.si-footer { display:flex; flex-wrap:wrap; align-items:center; gap:0 12px; margin-top:-6px }
+.si-root .si-footer .si-btn { font-size:12px; padding-inline:5px; color:var(--muted) }
+.si-root .si-footer .si-alt { color:var(--link) }
+.si-root .si-export svg { width:14px; height:14px }
+.si-root .si-note,.si-muted,.si-root .si-files { color:var(--weak); margin:0; line-height:1.5; font-size:13px }
+.si-note:empty,.si-files:empty { display:none }
+.si-root .si-invalid { color:var(--error); margin-top:4px }
+.si-root .si-text,.si-markdown { font-size:15px; line-height:1.65 }
+.si-text,.si-prose { white-space:pre-wrap }
+.si-markdown>:first-child { margin-top:0 }
+.si-markdown>:last-child { margin-bottom:0 }
+.si-markdown :is(ul,ol) { padding-left:1.45em }
+.si-markdown p+p { margin-top:.8em }
+.si-markdown code,.si-code { font:13px/1.65 var(--mono) }
+.si-strong { font-weight:650 }
+.si-metric { gap:4px }
+.si-metric>strong,.si-time { font-size:clamp(21px,9cqi,32px); line-height:1.24; font-weight:620; letter-spacing:-.04em }
+.si-metric>.si-note:first-child { font-weight:550 }
+.si-metric>.si-note:not(:first-child) { color:var(--muted) }
+.si-root pre {
+  padding:12px 14px; background:var(--code); border-radius:10px; width:100%;
+  max-height:320px; overflow:auto; margin:0; tab-size:4;
+}
+.si-prose { font:inherit; line-height:1.7 }
+.si-fields { display:grid; gap:13px }
+.si-control,.si-label,.si-top { min-width:0 }
+.si-label { display:flex; align-items:center; gap:10px; font-size:14px; font-weight:540 }
+.si-top>.si-label { flex:1 1 105px }
+.si-num,.si-root .si-entry:not([type=checkbox]) {
+  display:flex; align-items:center; font:inherit; padding:6px 10px; background:var(--si-field);
+  border:1px solid var(--border); border-radius:9px; min-width:0; max-width:100%; min-height:36px;
+}
+.si-num { gap:6px; padding-block:4px; color:var(--weak); font-size:13px }
+.si-num input { font:inherit; font-weight:600; color:var(--text); text-align:right; width:8ch; appearance:textfield }
+.si-num input::-webkit-inner-spin-button,.si-num input::-webkit-outer-spin-button { appearance:none }
+.si-num:focus-within { outline:2px solid var(--accent); outline-offset:2px }
+.si-num input:focus-visible { outline:none }
+.si-num:has([aria-invalid=true]) { border-color:var(--error) }
+.si-root .si-entry:not([type=checkbox]) { color:var(--text); width:100% }
+.si-label+.si-entry { margin-top:6px }
+.si-entry::placeholder { color:var(--muted) }
+.si-root .si-range {
+  appearance:none; cursor:pointer; display:block; margin:3px 0 0; width:100%; height:24px;
+  background:linear-gradient(to right,var(--si-0) var(--pos),var(--border) var(--pos)) center/100% 5px no-repeat;
+  border-radius:6px; accent-color:var(--accent);
+}
+.si-range::-webkit-slider-thumb {
+  appearance:none; width:17px; height:17px; border-radius:50%; background:var(--accent);
+  border:2px solid var(--panel); box-shadow:0 0 0 1px var(--si-0),0 2px 6px #0002;
+}
+.si-range::-moz-range-thumb { width:14px; height:14px; border:2px solid var(--panel); border-radius:50%; background:var(--accent); box-shadow:0 0 0 1px var(--si-0) }
+.si-options { display:flex; flex-wrap:wrap; min-width:0; gap:6px; padding:0; margin:0; border:0 }
+.si-options legend { padding:0; margin-bottom:7px }
+.si-options label,.si-tick,.si-label:has(input) { display:flex; align-items:center; cursor:pointer; min-height:34px; gap:9px }
+.si-options label { color:var(--weak); border:1px solid var(--border); padding:6px 10px; border-radius:9px; font-size:13px }
+.si-options label:has(:checked) { color:var(--accent); background:var(--selected); border-color:var(--tint) }
+.si-root input:is([type=radio],[type=checkbox]) { flex:none; width:17px; height:17px; margin:0; accent-color:var(--accent); cursor:pointer }
+.si-output {
+  display:flex; gap:5px 16px; flex-wrap:wrap; align-items:baseline; color:var(--accent); font-weight:610;
+  background:color-mix(in srgb,var(--selected) 78%,var(--panel)); padding:12px 14px; border-radius:11px; line-height:1.55;
+}
+.si-rate { font-size:13px; font-weight:500; color:var(--weak) }
+.si-meter { width:100%; border:0; border-radius:8px; height:5px; background:var(--border); accent-color:var(--green); overflow:hidden; appearance:none }
+.si-meter::-webkit-progress-bar { background:var(--border) }
+.si-meter::-webkit-progress-value { background:var(--green); border-radius:8px }
+.si-meter::-moz-progress-bar { background:var(--green) }
+.si-tick { gap:11px; line-height:1.45; padding:6px 0 }
+.si-tick+.si-tick { border-top:1px solid var(--line); padding-top:11px; margin-top:-7px }
+.si-tick input:checked+span { color:var(--muted); text-decoration:line-through }
+.si-tick:hover span { color:var(--accent) }
+.si-tabs { gap:2px; padding:3px; border-radius:10px; background:var(--si-field) }
+.si-tabs .si-btn { font-size:12px; min-height:27px; padding:4px 9px; border-radius:7px }
+.si-tabs .si-btn[aria-pressed=true] { color:var(--text); background:var(--panel); box-shadow:0 1px 4px #0002 }
+.si-legend { gap:3px; margin:-4px 0 0 -5px }
+.si-legend .si-btn { padding:3px 6px; font-size:12px; min-height:26px }
+.si-legend .si-btn[aria-pressed=false] { color:var(--muted); text-decoration:line-through }
+.si-dot { width:9px; height:9px; border-radius:50%; flex:none }
+.si-frame { display:grid; grid-template-columns:44px minmax(0,1fr); grid-template-rows:clamp(135px,48cqi,230px) 25px; padding:7px 5px 0 0 }
+.si-plot,.si-axis,.si-x { position:relative; font-size:11.5px; color:var(--muted) }
+.si-plot>svg { width:100%; height:100%; display:block; overflow:visible }
+.si-cursor { position:absolute; inset-block:0; border-left:1px dashed var(--weak); opacity:.6; pointer-events:none }
+.si-axis span { position:absolute; right:8px; max-width:42px; white-space:nowrap; transform:translateY(-50%); overflow:hidden; text-overflow:ellipsis }
+.si-x { grid-column:2; margin-top:10px }
+.si-x span { position:absolute; transform:translateX(-50%); text-overflow:ellipsis; overflow:hidden; white-space:nowrap; max-width:19% }
+.si-x span:first-child { transform:none }
+.si-x span:last-child { transform:translateX(-100%) }
+.si-x-title { color:var(--weak); font-size:12px; text-align:center; margin-top:-8px }
+.si-scrub { position:absolute; margin:0; inset:0; width:100%; height:100%; cursor:crosshair; opacity:0 }
+.si-plot:focus-within { outline:2px solid var(--accent); outline-offset:5px; border-radius:4px }
+.si-read { align-items:baseline; font-size:13px; background:var(--si-field); padding:9px 11px; border-radius:9px; color:var(--weak) }
+.si-read strong { color:var(--text); font-weight:650 }
+.si-details { min-width:0 }
+.si-details summary { font-size:13px; font-weight:550; color:var(--weak); cursor:pointer; padding-block:5px; width:fit-content }
+.si-details summary:hover { color:var(--accent) }
+.si-details[open] summary { margin-bottom:8px }
+.si-embedded { display:grid; grid-template-columns:minmax(0,1fr); gap:10px }
+.si-tabletools>.si-entry { flex:1; max-width:340px }
+.si-scroll { overflow:auto; max-width:100%; border:1px solid var(--line); border-radius:10px }
+.si-scroll table { width:100%; border-collapse:collapse; text-align:left; font-size:13px }
+.si-scroll td,.si-scroll th { min-width:85px; max-width:380px; border-bottom:1px solid var(--line); padding:9px 11px }
+.si-scroll th { background:var(--si-field); padding:3px 2px }
+.si-scroll tr:last-child td { border-bottom:0 }
+.si-scroll th .si-btn { text-align:left; min-width:100%; justify-content:space-between; color:var(--text); font-weight:600 }
+.si-scroll th .si-btn span { color:var(--muted); font-size:15px }
+.si-scroll th[aria-sort] .si-btn span { color:var(--accent) }
+.si-scroll tbody tr:hover { background:var(--si-field) }
+.si-pager .si-note { margin-right:auto }
+.si-pager .si-icon svg { transform:rotate(-90deg) }
+.si-flow { display:flex; flex-direction:column; justify-content:center; padding:10px 0; flex:1 }
+.si-flow>svg { display:block; height:38px; width:100%; overflow:visible }
+.si-level { display:flex; align-items:stretch }
+.si-level>div { display:flex; justify-content:center; flex:1; padding-inline:4px; min-width:0 }
+.si-level span {
+  width:100%; max-width:172px; border-radius:11px; min-height:48px; display:grid;
+  place-items:center; text-align:center; padding:8px; line-height:1.4; font-weight:570;
+  background:color-mix(in srgb,var(--tone) 10%,var(--panel)); border:1px solid color-mix(in srgb,var(--tone) 70%,var(--panel));
+}
+.si-edges>div { display:grid; grid-template-columns:1fr minmax(24px,auto) 1fr; gap:8px; align-items:center; font-size:13px; padding:6px 0 }
+.si-edges>div+div { border-top:1px solid var(--line) }
+.si-edges>div>span:first-child { text-align:right }
+.si-arrow { color:var(--accent); text-align:center; max-width:22cqi }
+.si-links { padding-top:4px; gap:8px 12px }
+.si-links a { font-size:12px; color:var(--link); display:inline-flex; gap:4px; line-height:1.6 }
+.si-links a:hover { text-decoration:underline }
+.si-links svg { width:14px; height:14px }
+.si-source { width:100%; display:flex; flex-direction:column; gap:4px }
+.si-source+.si-source { margin-top:4px; padding-top:12px; border-top:1px solid var(--line) }
+.si-source strong { font-weight:600 }
+.si-files { padding:0; list-style:none }
+.si-files li { padding:8px 0; border-top:1px solid var(--line) }
+.si-files bdi { flex:1 1 120px }
+@container (max-width:290px) {
+  .si-x span:nth-child(even):not(:last-child) { display:none }
+  .si-x span { max-width:27% }
+  .si-head h3 { font-size:15px }
+  .si-top { gap:5px }
+  .si-num { padding-inline:6px }
+  .si-num input { width:7ch }
+  .si-level span { font-size:13px; padding:7px 4px }
+}
+@media (pointer:coarse) {
+  .si-root .si-icon,.si-root .si-btn,.si-options label,.si-tick,.si-label:has(input) { min-height:40px }
+  .si-root .si-icon { min-width:40px }
+  .si-root .si-range { height:32px }
+  .si-root input:not([type=range]),.si-root .si-entry:not([type=checkbox]) { font-size:16px }
+}
+@media (forced-colors:active) {
+  .si-root .si-range,.si-meter { appearance:auto }
+  .si-level span,.si-output,.si-tabs .si-btn[aria-pressed=true] { border:1px solid CanvasText }
+  .si-plot svg,.si-dot { forced-color-adjust:none }
+}

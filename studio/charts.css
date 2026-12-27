@@ -1,0 +1,75 @@
+.sc-card{
+ --sc-color0:#a8e68e;--sc-color1:#78c7f5;--sc-color2:#f8bc74;--sc-color3:#c9a4ff;
+ --sc-color4:#f68da0;--sc-color5:#5cd9c8;--sc-color6:#eae077;--sc-color7:#b2b9db;
+ margin:18px 0;border-radius:17px;border:1px solid var(--border);background:var(--panel);
+ font-size:14px;line-height:1.45;min-width:0;max-width:100%;overflow-wrap:anywhere
+}
+[data-theme=light] .sc-card{
+ --sc-color0:#2d8150;--sc-color1:#206eaf;--sc-color2:#bf6c1a;--sc-color3:#8852c6;
+ --sc-color4:#c44262;--sc-color5:#12837e;--sc-color6:#978120;--sc-color7:#657095
+}
+.sc-body{container-type:inline-size;padding:14px 18px 9px}
+.sc-toolbar,.sc-types,.sc-legend,.sc-foot,.sc-keys{display:flex;align-items:center;gap:6px}
+.sc-toolbar{justify-content:space-between}
+.sc-types{padding:3px;gap:2px;border-radius:11px;background:var(--bg);border:1px solid var(--line)}
+.sc-card .sc-button{gap:7px;min-height:33px;padding:5px 9px;border-radius:8px;font-size:13px;font-weight:550;color:var(--weak)}
+.sc-card .sc-button svg{width:17px;height:17px}
+.sc-card .sc-types [aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.sc-legend,.sc-keys{gap:3px 8px;flex-wrap:wrap;margin:13px 0 4px}
+.sc-legend .sc-button,.sc-keys .sc-button{min-height:30px;max-width:100%;text-align:left;color:var(--text);padding:4px 6px}
+.sc-legend .sc-button[aria-disabled=true],.sc-legend .sc-button[aria-disabled=true]:hover{cursor:default;background:none;transform:none}
+.sc-dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex:none}
+.sc-name,.sc-info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-legend [aria-pressed=false] .sc-name{text-decoration:line-through;color:var(--muted)}
+.sc-legend [aria-pressed=false] .sc-dot{opacity:.42}
+.sc-single .sc-button{font-size:15px;letter-spacing:-.02em;font-weight:620;pointer-events:none}
+.sc-figure{position:relative}
+.sc-plot{height:245px;border-radius:7px;touch-action:pan-y pinch-zoom;cursor:crosshair;font-variant-numeric:tabular-nums}
+.sc-plot>svg{display:block;width:100%;height:100%;user-select:none;overflow:visible}
+.sc-tip{
+ position:absolute;top:7px;max-width:min(310px,80%);padding:10px 13px;border:1px solid var(--border);border-radius:11px;
+ background:var(--bg);box-shadow:var(--shadow);font-size:13px;font-variant-numeric:tabular-nums;pointer-events:none
+}
+.sc-value{display:flex;align-items:center;gap:7px;margin-top:3px}
+.sc-raw,.sc-category{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.sc-foot{border-top:1px solid var(--line);margin-top:11px;padding-top:7px;gap:0}
+.sc-foot .sc-button{font-size:12px;gap:4px;flex:none}
+.sc-foot .sc-button svg{width:15px;height:15px}
+.sc-info{font-size:12px;color:var(--muted);margin-right:auto;padding-left:4px}
+.sc-card .tablewrap{margin:15px 0 0;border-radius:9px;max-height:min(56dvh,520px)}
+.sc-card th{position:sticky;top:0;z-index:1}
+.sc-card td{font-variant-numeric:tabular-nums}
+.sc-dialog{
+ background:var(--panel);color:var(--text);width:min(1200px,96vw);max-width:96vw;
+ max-height:96dvh;padding:0;border:1px solid var(--border);border-radius:19px;box-shadow:var(--shadow)
+}
+.sc-dialog::backdrop{background:#080b0aac;backdrop-filter:blur(4px)}
+.sc-dialog .sc-plot{height:clamp(195px,57dvh,660px)}
+.sc-dialog .tablewrap{max-height:70dvh}
+@container(max-width:440px){
+ .sc-card .sc-button{justify-content:center;min-height:36px;padding:5px 7px}
+ .sc-card .sc-types .sc-button{min-width:35px}
+ .sc-card .sc-types .sc-button[aria-pressed=true]{font-size:12px}
+ .sc-plot{height:213px}
+ .sc-legend,.sc-keys{gap:0 4px;margin-top:8px}
+ .sc-card .sc-foot .sc-button{padding:5px 6px;font-size:12px}
+}
+@container(max-width:300px){
+ .sc-card .sc-types .sc-button[aria-pressed=true]{font-size:0;gap:0}
+ .sc-card .sc-types .sc-button{min-width:31px}
+ .sc-card .sc-button{padding:5px}
+}
+@media(max-width:560px){
+ .sc-body{padding:11px 10px 6px}
+ .sc-card{border-radius:14px}
+}
+@media(forced-colors:active){
+ .sc-dot{outline:1px solid CanvasText}
+ .sc-types .sc-button[aria-pressed=true]{outline:1px solid Highlight}
+}
+.sc-ring .sc-dot{display:none}
+.sc-keys .sc-button{font-size:12.5px}
+@media(prefers-reduced-motion:no-preference){
+ .sc-plot>svg{animation:sc-reveal .18s ease-out}
+}
+@keyframes sc-reveal{from{opacity:.55}to{opacity:1}}

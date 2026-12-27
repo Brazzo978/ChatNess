@@ -1,0 +1,31 @@
+.video-list{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 8px}
+.video-open,.video-head{display:flex;align-items:center;gap:12px}
+.video-open{border:1px solid var(--border);border-radius:14px;padding:11px 14px;text-align:left;background:var(--panel);max-width:100%}
+.video-open:hover,.video-zoom:hover{background:var(--hover)}
+.video-open>svg{width:21px;height:21px;flex:none;color:var(--accent)}
+.video-open>svg:last-child{width:16px;height:16px;color:var(--weak)}
+.video-info{display:grid;min-width:0;gap:2px;line-height:1.35}
+.video-info strong{font-size:14px;font-weight:650;color:var(--text)}
+.video-info span{font-size:13px;color:var(--weak)}
+.video-viewer{padding:0;overflow:hidden;border:1px solid var(--border);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);width:min(1360px,96vw);height:min(1050px,94dvh);max-width:96vw;max-height:94dvh}
+.video-viewer[open]{display:flex;flex-direction:column}
+.video-viewer::backdrop{background:#050a09bf}
+.video-head{padding:12px 14px 12px 20px;flex:none}
+.video-head .video-info{margin-right:auto}
+.video-zoom{flex:none;padding:9px 12px;color:var(--weak);font-weight:550;font-size:14px;border:1px solid var(--border)}
+.video-stage{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;background:#0e1212}
+.video-stage:focus-visible{outline-offset:-3px}
+.video-status{display:grid;place-items:center;height:100%;padding:20px;text-align:center;color:#e4ece8}
+.video-stage img{display:block;width:100%;height:100%;object-fit:contain}
+.video-stage.video-actual img{width:auto;height:auto;max-width:none;max-height:none;margin:auto}
+@media(max-width:480px){
+ .video-head{padding:10px 8px 10px 14px;gap:6px}
+ .video-zoom{padding:9px}
+ .video-open{gap:9px;padding:10px 12px}
+}
+.video-times{display:none}
+@media(max-width:640px) and (min-height:440px){
+ .video-times{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;flex:none;list-style:none;padding:12px;margin:0;font-size:13px;font-variant-numeric:tabular-nums;max-height:23dvh;overflow:auto}
+ .video-times li{white-space:nowrap}
+ .video-times span{color:var(--accent);font-weight:650;margin-right:5px}
+}

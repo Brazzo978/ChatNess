@@ -1,5 +1,9 @@
 # ChatNess
 
+**Public beta** · [Run the local demo](#try-it-locally) · [Integration guide](docs/integration.md) · [Rich replies](docs/rich-chat.md)
+
+The local demo uses sample responses. A full deployment needs a compatible router, authentication and a model endpoint. Keep the demo on loopback. Review the [workspace isolation requirements](workspace/README.md) before enabling generated code. Please use synthetic examples in issue reports and remove private URLs, cookies, tokens, chat transcripts and attachments.
+
 A self-hosted chat harness for a resident language model. ChatNess pairs a streaming conversation with a tool loop, a declarative rich interface and disposable Linux workspaces. The production integration uses Strata Router. A local demo lets you try the interface without an inference server or credentials.
 
 ![An interactive chart, a resource configurator, a checklist and a diagram rendered together](docs/demo-components.png)
